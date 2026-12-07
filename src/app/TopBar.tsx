@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import { Link, useLocation } from 'react-router';
+import { AccountMenu } from '../features/auth/AccountMenu';
 import { Logo } from './Logo';
 import { TABS } from './routes';
 
@@ -13,6 +14,7 @@ export function TopBar() {
     <Box
       component="header"
       sx={{
+        position: 'relative',
         display: 'grid',
         gridTemplateColumns: { xs: '1fr', md: '1fr auto 1fr' },
         alignItems: 'center',
@@ -28,7 +30,9 @@ export function TopBar() {
           <Tab key={tab.path} value={tab.path} label={tab.label} component={Link} to={tab.path} />
         ))}
       </Tabs>
-      <Box />
+      <Box sx={{ position: { xs: 'absolute', md: 'static' }, top: 12, right: 12, justifySelf: 'end' }}>
+        <AccountMenu />
+      </Box>
     </Box>
   );
 }
