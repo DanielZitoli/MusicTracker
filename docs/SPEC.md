@@ -413,7 +413,7 @@ Computed by memoized selectors from the stored data:
 - `distance(a, b, weights): number | null` and `scoreMood(mood, song): number | null`
 - `smoothOrder(songs, weights, startSongId?): SongId[]`
 - tree helpers (`descendantsOf`, `pathOf`, `resolvePath("Rock > Indie")`)
-- `mergeImport(catalog, parsedSources): catalog` (the §6.1 merge rules)
+- `planImport(catalog, parsedSources)` and `mergeImport(catalog, parsedSources, choices, now): catalog` (the §6.1 preview and merge rules), plus `removeSources(catalog, ids)`
 
 ---
 
