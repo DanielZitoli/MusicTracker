@@ -2,10 +2,13 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useAppSelector } from '../../app/store';
+import { SongTable } from '../../components/SongTable';
 import { selectSongIds } from '../../store/selectors';
 import { ImportExportCards } from './ImportExportCards';
 import { UploadArea } from './UploadArea';
 import { useImport } from './useImport';
+
+const DEFAULT_COLUMNS = ['title', 'artist', 'album', 'dateAdded', 'energy'];
 
 export function SongBankPage() {
   const songIds = useAppSelector(selectSongIds);
@@ -25,8 +28,8 @@ export function SongBankPage() {
         <>
           <Typography variant="h2">Import / Export</Typography>
           <ImportExportCards onImportLibrary={importer.chooseFiles} />
-          <Typography variant="h1">Song Bank</Typography>
-          <Typography color="text.secondary">{songIds.length.toLocaleString()} songs</Typography>
+          <Typography variant="h2">Song Bank</Typography>
+          <SongTable songIds={songIds} viewKey="songBank" defaultColumns={DEFAULT_COLUMNS} />
         </>
       )}
       {importer.elements}

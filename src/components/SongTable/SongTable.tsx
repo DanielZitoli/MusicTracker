@@ -1,0 +1,196 @@
+import Box from '@mui/material/Box';
+import LinearProgress from '@mui/material/LinearProgress';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TableSortLabel from '@mui/material/TableSortLabel';
+import Typography from '@mui/material/Typography';
+import {
+  columnOrderingFeature,
+  columnVisibilityFeature,
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFn_basic,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+  type SortFn,
+  type TableFeatures,
+  type Updater,
+} from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useMemo, useRef } from 'react';
+import { useAppDispatch, useAppSelector } from '../../app/store';
+import type { SongId } from '../../domain/types';
+import { selectDateAdded } from '../../store/selectors';
+import { tableViewChanged } from '../../store/uiSlice';
+import type { TableViewState } from '../../sync/deviceSettings';
+import { ColumnChooser } from './ColumnChooser';
+import { resolveView, SONG_COLUMNS, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
+
+const ROW_HEIGHT = 44;
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+const sortFn_text: SortFn<TableFeatures, SongRow> = (a, b, columnId) =>
+  collator.compare(String(a.getValue(columnId) ?? ''), String(b.getValue(columnId) ?? ''));
+
+const features = tableFeatures({
+  rowSortingFeature,
+  columnVisibilityFeature,
+  columnOrderingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { text: sortFn_text, basic: sortFn_basic },
+});
+
+const columnDefs: ColumnDef<typeof features, SongRow>[] = SONG_COLUMNS.map((column) => ({
+  id: column.key,
+  header: column.label,
+  accessorFn: column.value,
+  sortFn: column.numeric ? 'basic' : 'text',
+  sortUndefined: 'last',
+  sortDescFirst: column.numeric ?? false,
+}));
+
+const infoByKey = new Map(SONG_COLUMNS.map((column) => [column.key, column]));
+
+const apply = <T,>(updater: Updater<T>, current: T): T =>
+  typeof updater === 'function' ? (updater as (old: T) => T)(current) : updater;
+
+export interface SongTableProps {
+  songIds: SongId[];
+  /** Column settings are remembered under this name, per device. */
+  viewKey: string;
+  defaultColumns: ColumnKey[];
+}
+
+export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) {
+  const dispatch = useAppDispatch();
+  const songs = useAppSelector((state) => state.catalog.songs);
+  const artists = useAppSelector((state) => state.catalog.artists);
+  const dateAdded = useAppSelector(selectDateAdded);
+  const saved = useAppSelector((state) => state.ui.tableViews[viewKey]);
+
+  const data = useMemo(() => toRows(songIds, songs, artists, dateAdded), [songIds, songs, artists, dateAdded]);
+  const view = useMemo(() => resolveView(saved, defaultColumns), [saved, defaultColumns]);
+
+  const setView = (next: TableViewState) => dispatch(tableViewChanged({ viewKey, view: next }));
+
+  const table = useTable({
+    features,
+    columns: columnDefs,
+    data,
+    getRowId: (row) => row.id,
+    state: {
+      sorting: view.sorting,
+      columnVisibility: view.columnVisibility,
+      columnOrder: view.columnOrder,
+    },
+    onSortingChange: (updater) => setView({ ...view, sorting: apply(updater, view.sorting) }),
+  });
+
+  const rows = table.getRowModel().rows;
+  const headers = table.getHeaderGroups()[0]?.headers ?? [];
+  const visible = headers.flatMap((header) => infoByKey.get(header.column.id) ?? []);
+
+  const scroller = useRef<HTMLDivElement>(null);
+  // We don't run the React Compiler, which is all this warning is about.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 10,
+  });
+  const items = virtualizer.getVirtualItems();
+  // Blank rows stand in for everything scrolled out of view.
+  const above = items[0]?.start ?? 0;
+  const below = virtualizer.getTotalSize() - (items[items.length - 1]?.end ?? 0);
+
+  return (
+    <Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 1.5 }}>
+        <Typography variant="body2" color="text.secondary">
+          {rows.length.toLocaleString()} songs · Shift-click headers to sort by several
+        </Typography>
+        <ColumnChooser view={view} onChange={setView} />
+      </Box>
+      <TableContainer
+        ref={scroller}
+        sx={{ height: '70vh', border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
+      >
+        <Table
+          stickyHeader
+          size="small"
+          aria-rowcount={rows.length + 1}
+          sx={{ tableLayout: 'fixed', minWidth: visible.reduce((sum, column) => sum + column.width, 0) }}
+        >
+          <TableHead>
+            <TableRow>
+              {headers.map((header) => {
+                const column = header.column;
+                const direction = column.getIsSorted();
+                return (
+                  <TableCell
+                    key={header.id}
+                    sortDirection={direction || false}
+                    sx={{ width: infoByKey.get(column.id)?.width, fontWeight: 700, bgcolor: 'background.paper' }}
+                  >
+                    <TableSortLabel
+                      active={direction !== false}
+                      direction={direction || 'asc'}
+                      onClick={column.getToggleSortingHandler()}
+                    >
+                      {infoByKey.get(column.id)?.label}
+                    </TableSortLabel>
+                    {direction !== false && view.sorting.length > 1 && (
+                      <Typography component="span" variant="caption" color="text.secondary">
+                        {column.getSortIndex() + 1}
+                      </Typography>
+                    )}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {above > 0 && <tr aria-hidden style={{ height: above }} />}
+            {items.map((item) => {
+              const row = rows[item.index]!;
+              return (
+                <TableRow key={row.id} hover aria-rowindex={item.index + 2} sx={{ height: ROW_HEIGHT }}>
+                  {visible.map((column) => (
+                    <TableCell key={column.key} sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <CellValue column={column} row={row.original} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
+            {below > 0 && <tr aria-hidden style={{ height: below }} />}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
+  );
+}
+
+function CellValue({ column, row }: { column: SongColumn; row: SongRow }) {
+  const value = column.value(row);
+  if (value === undefined) return <Box component="span" sx={{ color: 'text.secondary' }}>–</Box>;
+  const text = column.format ? column.format(value) : String(value);
+  if (!column.bar) return <span title={text}>{text}</span>;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <LinearProgress
+        variant="determinate"
+        value={Number(value) * 100}
+        aria-label={column.label}
+        sx={{ flex: 1, height: 6, borderRadius: 999, bgcolor: 'primary.light' }}
+      />
+      <span>{text}</span>
+    </Box>
+  );
+}
