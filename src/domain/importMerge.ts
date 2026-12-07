@@ -134,3 +134,31 @@ export function mergeImport(
 
   return prune(sources, songs, artists);
 }
+
+/** The numbers shown in the import preview. */
+export interface ImportSummary {
+  sources: number;
+  rows: number;
+  uniqueSongs: number;
+  newSongs: number;
+  /** Songs the library loses because no source lists them any more. */
+  droppedSongs: number;
+  localFiles: number;
+  skipped: number;
+}
+
+export function summarizeImport(catalog: Catalog, parsed: ParsedSource[], choices: ImportChoices): ImportSummary {
+  const incoming = combineByFileKey(parsed).sources;
+  const merged = mergeImport(catalog, parsed, choices, '');
+  const unique = new Set(incoming.flatMap((source) => source.entries.map((entry) => entry.songId)));
+  const total = (count: (source: ParsedSource) => number) => incoming.reduce((sum, s) => sum + count(s), 0);
+  return {
+    sources: incoming.length,
+    rows: total((source) => source.rowCount),
+    uniqueSongs: unique.size,
+    newSongs: [...unique].filter((id) => !catalog.songs[id]).length,
+    droppedSongs: Object.keys(catalog.songs).filter((id) => !merged.songs[id]).length,
+    localFiles: total((source) => source.localFiles),
+    skipped: total((source) => source.skipped.length),
+  };
+}
