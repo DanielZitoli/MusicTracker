@@ -9,6 +9,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import {
   columnOrderingFeature,
@@ -26,7 +27,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store';
-import type { SongId } from '../../domain/types';
+import type { SongId, SourceId } from '../../domain/types';
 import { selectDateAdded } from '../../store/selectors';
 import { tableViewChanged } from '../../store/uiSlice';
 import type { TableViewState } from '../../sync/deviceSettings';
@@ -66,23 +67,41 @@ export interface SongTableProps {
   /** Column settings are remembered under this name, per device. */
   viewKey: string;
   defaultColumns: ColumnKey[];
+  /** Adds a search box over title, artist and album. */
+  searchable?: boolean;
+  /** Show "Date Added" as it is in this one source, not the earliest across all. */
+  dateAddedSourceId?: SourceId;
 }
 
-export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) {
+/** Ignores case and accents, so "cancao" finds "Canção". */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAddedSourceId }: SongTableProps) {
   const dispatch = useAppDispatch();
   const songs = useAppSelector((state) => state.catalog.songs);
   const artists = useAppSelector((state) => state.catalog.artists);
-  const dateAdded = useAppSelector(selectDateAdded);
+  const earliest = useAppSelector(selectDateAdded);
+  const source = useAppSelector((state) => state.catalog.sources[dateAddedSourceId ?? '']);
+  const dateAdded = useMemo(
+    () => (source ? new Map(source.entries.map((entry) => [entry.songId, entry.addedAt])) : earliest),
+    [source, earliest],
+  );
+  const [search, setSearch] = useState('');
   const saved = useAppSelector((state) => state.ui.tableViews[viewKey]);
   const properties = useAppSelector((state) => state.user.properties);
   const tags = useAppSelector((state) => state.user.tags);
   /** The tag cell being edited, and where on screen it is. */
   const [editing, setEditing] = useState<{ songId: SongId; propertyId: string; top: number; left: number } | null>(null);
 
-  const data = useMemo(
+  const allRows = useMemo(
     () => toRows(songIds, songs, artists, dateAdded, tags),
     [songIds, songs, artists, dateAdded, tags],
   );
+  const data = useMemo(() => {
+    const wanted = fold(search.trim());
+    if (!wanted) return allRows;
+    return allRows.filter((row) => [row.song.title, row.artist, row.song.album].some((t) => fold(t).includes(wanted)));
+  }, [allRows, search]);
   const columns = useMemo(() => allColumns(properties), [properties]);
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
@@ -123,8 +142,19 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 1.5 }}>
-        <Typography variant="body2" color="text.secondary">
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, mb: 1.5 }}>
+        {searchable && (
+          <TextField
+            type="search"
+            size="small"
+            placeholder="Search title, artist or album"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            slotProps={{ htmlInput: { 'aria-label': 'Search songs' } }}
+            sx={{ width: 280 }}
+          />
+        )}
+        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
           {rows.length.toLocaleString()} songs · Shift-click headers to sort by several
         </Typography>
         <ColumnChooser columns={columns} view={view} onChange={setView} />
@@ -148,7 +178,7 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
                   <TableCell
                     key={header.id}
                     sortDirection={direction || false}
-                    sx={{ width: infoByKey.get(column.id)?.width, fontWeight: 700, bgcolor: 'background.paper' }}
+                    sx={{ width: infoByKey.get(column.id)?.width, fontWeight: 700, bgcolor: 'background.paper', whiteSpace: 'nowrap' }}
                   >
                     <TableSortLabel
                       active={direction !== false}

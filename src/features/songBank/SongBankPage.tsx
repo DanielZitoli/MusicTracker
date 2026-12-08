@@ -5,8 +5,10 @@ import { useAppSelector } from '../../app/store';
 import { SongTable } from '../../components/SongTable';
 import { GENRE_ID, LANGUAGE_ID } from '../../domain/builtins';
 import { selectSongIds } from '../../store/selectors';
+import { FilterBar } from './FilterBar';
 import { ImportExportCards } from './ImportExportCards';
 import { UploadArea } from './UploadArea';
+import { useFilteredSongs } from './useFilteredSongs';
 import { useImport } from './useImport';
 
 const DEFAULT_COLUMNS = ['title', 'artist', GENRE_ID, LANGUAGE_ID, 'dateAdded', 'energy'];
@@ -14,6 +16,7 @@ const DEFAULT_COLUMNS = ['title', 'artist', GENRE_ID, LANGUAGE_ID, 'dateAdded', 
 export function SongBankPage() {
   const songIds = useAppSelector(selectSongIds);
   const importer = useImport();
+  const filtered = useFilteredSongs();
 
   return (
     <Stack spacing={3}>
@@ -30,7 +33,14 @@ export function SongBankPage() {
           <Typography variant="h2">Import / Export</Typography>
           <ImportExportCards onImportLibrary={importer.chooseFiles} />
           <Typography variant="h2">Song Bank</Typography>
-          <SongTable songIds={songIds} viewKey="songBank" defaultColumns={DEFAULT_COLUMNS} />
+          <FilterBar />
+          <SongTable
+            songIds={filtered.songIds}
+            viewKey="songBank"
+            defaultColumns={DEFAULT_COLUMNS}
+            searchable
+            dateAddedSourceId={filtered.sourceId}
+          />
         </>
       )}
       {importer.elements}
