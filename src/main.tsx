@@ -8,7 +8,7 @@ import { createIndexedDbStore } from './sync/indexedDbCache';
 import { startPersistence } from './sync/persistence';
 
 const store = makeStore();
-// Until sign-in exists (milestone 2) there is a single local user.
+// Until sign-in exists (milestone 6) there is a single local user.
 const persistence = startPersistence(store, createIndexedDbStore('local'));
 window.addEventListener('pagehide', () => void persistence.flush());
 

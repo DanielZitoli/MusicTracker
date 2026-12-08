@@ -3,7 +3,7 @@ import { emptyLibrary } from '../domain/migrate';
 import type { UserData } from '../domain/types';
 import { libraryLoaded } from './actions';
 
-// Editing actions arrive with tagging (milestone 3).
+// Editing actions arrive with tagging (milestone 2).
 const userSlice = createSlice({
   name: 'user',
   initialState: (): UserData => emptyLibrary().user,

@@ -15,7 +15,7 @@ import { SCHEMA_VERSION, type LibraryFile } from '../../domain/types';
 import { BACKUP_FILENAME, parseLibraryFile, serializeLibrary } from '../../io/libraryFile';
 import { libraryLoaded } from '../../store/actions';
 
-/** Backup for now; sign out joins it with accounts (milestone 2). */
+/** Backup for now; sign out joins it with accounts (milestone 6). */
 export function AccountMenu() {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();

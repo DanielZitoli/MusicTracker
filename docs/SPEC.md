@@ -2,7 +2,7 @@
 
 A local-first, single-page React app for tagging a Spotify library with genres, moods, languages and any custom property, then building smart playlists from those tags and exporting them back to Spotify.
 
-Local-first with cloud sync. Users sign in (required) and their library syncs to Supabase; IndexedDB holds a local working copy so the app is fast and works offline. All song data comes from files the user uploads. Built to be shared with friends: launch is when milestones 1–7 are done (see §10).
+Local-first with cloud sync. Users sign in (required) and their library syncs to Supabase; IndexedDB holds a local working copy so the app is fast and works offline. (Accounts and sync are built in milestone 6; until then the app is local only.) All song data comes from files the user uploads. Built to be shared with friends: launch is when milestones 1–7 are done (see §10).
 
 Hand-drawn layout sketches: `docs/sketches/MusicTrackerImages.pdf` (5 pages, described in §3).
 
@@ -43,7 +43,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 - Features are **Spotify's data only**: users never enter, estimate or override them.
 - A re-import that has no features for a song keeps the features already stored for it.
 
-**TuneMyMusic**: accepts an uploaded CSV, and each upload *creates* playlists, so re-exporting makes duplicates in Spotify. This is a known limitation of v1. Exact columns are unverified. Expected shape: one row per track with track name, artist name, album, playlist name (+ ISRC / Spotify ID if accepted). **To do before milestone 6:** back up a small playlist from TuneMyMusic to a file and mirror its exact columns.
+**TuneMyMusic**: accepts an uploaded CSV, and each upload *creates* playlists, so re-exporting makes duplicates in Spotify. This is a known limitation of v1. Exact columns are unverified. Expected shape: one row per track with track name, artist name, album, playlist name (+ ISRC / Spotify ID if accepted). **To do before milestone 5:** back up a small playlist from TuneMyMusic to a file and mirror its exact columns.
 
 ---
 
@@ -576,7 +576,7 @@ test/fixtures/  small Exportify CSVs/zip, sample LLM output (including messy cas
 
 ## 10. Milestones
 
-Each milestone ends with typecheck, lint and tests passing, plus a manual check in the browser.
+Each milestone ends with typecheck, lint and tests passing, plus a manual check in the browser. Until milestone 6 there are no accounts: the library lives in one browser, and the backup file is the only copy elsewhere.
 
 1. **Foundation**
    - Vite + TS + MUI theme (Figtree) + Redux store + HashRouter with 4 tab routes.
@@ -585,28 +585,29 @@ Each milestone ends with typecheck, lint and tests passing, plus a manual check 
    - `<SongTable>` (TanStack) on the Song Bank.
    - `LibraryStore` with the IndexedDB implementation; download/restore backup.
    - *Done when:* importing a real Exportify zip shows all songs, sortable with selectable columns, and a reload keeps them.
-2. **Accounts and sync**
-   - Supabase project (created by the user), `libraries` table and row-level security as SQL migrations.
-   - Sign-in screen (Google + email magic link, PKCE); sign-out.
-   - Supabase `LibraryStore`: separate catalog/user uploads, last save wins, sync status, unsynced-changes warning.
-   - Deploy to Cloudflare Pages; register its URL as a Supabase redirect URL.
-   - *Done when:* a library imported on one browser appears after signing in on another, and edits made offline upload on reconnect.
-3. **Properties and manual tagging**
+2. **Properties and manual tagging**
    - Properties tab: built-in Genre and Language plus custom property CRUD.
    - Genre tree editor.
    - Tag cells in the table; bulk tagging of selected rows; undo for all user-data changes.
    - Property page; Song Bank filter bar and search (builds the condition matcher that playlists reuse).
-4. **LLM tag round-trip**
+3. **LLM tag round-trip**
    - Tag CSV export (filters, chunking, guide, zip).
    - Tag CSV import with diff preview, unknown-value resolution and merge modes.
-5. **Moods**
+4. **Moods**
    - Shared feature table and weighted L2 `distance`.
    - Mood CRUD, Low/Off/High pills with weights, scoring, ranked mood detail page, mood columns.
-6. **Smart playlists and export**
+5. **Smart playlists and export**
    - Sources and Playlists tab.
    - Playlist detail page with rule builder and order.
    - Include / exclude / reset actions on Song Bank selections.
    - TuneMyMusic CSV export (verify format first).
+6. **Accounts and sync**
+   - Supabase project (created by the user), `libraries` table and row-level security as SQL migrations.
+   - Sign-in screen (Google + email magic link, PKCE); sign-out.
+   - Supabase `LibraryStore`: separate catalog/user uploads, last save wins, sync status, unsynced-changes warning.
+   - Move the library already saved in the browser (before accounts existed) into the first account that signs in there.
+   - Deploy to Cloudflare Pages; register its URL as a Supabase redirect URL.
+   - *Done when:* a library imported on one browser appears after signing in on another, and edits made offline upload on reconnect.
 7. **Launch for friends**
    - First-run onboarding (how to use Exportify) and (?) help content.
    - Separate dev and prod Supabase projects; keep-awake ping for prod.

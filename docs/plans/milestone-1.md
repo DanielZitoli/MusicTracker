@@ -1,5 +1,7 @@
  # Milestone 1 plan: Foundation
 
+> Done. Later milestones were reordered after this plan was written (accounts moved from 2 to 6); `docs/SPEC.md` §10 has the current numbers.
+
 **Done when:** importing a real Exportify zip shows all songs in the Song Bank, sortable with selectable columns, and a reload keeps them.
 
 Not in this milestone: sign-in and sync (M2), tagging, filters, search, row selection and undo (M3), moods (M5), playlists (M6).
