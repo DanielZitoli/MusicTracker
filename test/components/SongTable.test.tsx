@@ -108,4 +108,33 @@ describe('SongTable', () => {
     expect(Object.values(store.getState().user.tags)).toEqual([{ prop_language: ['opt_english'] }]);
     expect(store.getState().history.past).toHaveLength(1);
   });
+
+  test('select all covers every searched row, not only those on screen', () => {
+    const store = makeStore();
+    store.dispatch(catalogImported(catalog));
+    let selected: string[] = [];
+    const onSelectionChange = (ids: string[]) => {
+      selected = ids;
+    };
+    render(
+      <Provider store={store}>
+        <SongTable
+          songIds={Object.keys(catalog.songs)}
+          viewKey="test"
+          defaultColumns={defaults}
+          searchable
+          selectable
+          onSelectionChange={onSelectionChange}
+        />
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all songs' }));
+    expect(selected).toHaveLength(450);
+
+    // Hidden rows drop out of the selection, so they cannot be changed unseen.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search songs' }), { target: { value: 'cancao' } });
+    expect(selected.length).toBeGreaterThan(0);
+    expect(selected.length).toBeLessThan(20);
+  });
 });

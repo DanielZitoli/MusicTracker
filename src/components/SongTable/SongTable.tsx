@@ -1,5 +1,7 @@
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
+import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import Table from '@mui/material/Table';
@@ -25,7 +27,7 @@ import {
   type Updater,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store';
 import type { SongId, SourceId } from '../../domain/types';
 import { selectDateAdded } from '../../store/selectors';
@@ -36,6 +38,7 @@ import { ColumnChooser } from './ColumnChooser';
 import { allColumns, resolveView, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
 
 const ROW_HEIGHT = 44;
+const CHECKBOX_WIDTH = 56;
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const sortFn_text: SortFn<TableFeatures, SongRow> = (a, b, columnId) =>
@@ -71,12 +74,24 @@ export interface SongTableProps {
   searchable?: boolean;
   /** Show "Date Added" as it is in this one source, not the earliest across all. */
   dateAddedSourceId?: SourceId;
+  /** Adds a "Select" toggle with row checkboxes. */
+  selectable?: boolean;
+  /** The ticked songs among those shown. */
+  onSelectionChange?: (ids: SongId[]) => void;
 }
 
 /** Ignores case and accents, so "cancao" finds "Canção". */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAddedSourceId }: SongTableProps) {
+export function SongTable({
+  songIds,
+  viewKey,
+  defaultColumns,
+  searchable,
+  dateAddedSourceId,
+  selectable,
+  onSelectionChange,
+}: SongTableProps) {
   const dispatch = useAppDispatch();
   const songs = useAppSelector((state) => state.catalog.songs);
   const artists = useAppSelector((state) => state.catalog.artists);
@@ -102,6 +117,22 @@ export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAd
     if (!wanted) return allRows;
     return allRows.filter((row) => [row.song.title, row.artist, row.song.album].some((t) => fold(t).includes(wanted)));
   }, [allRows, search]);
+
+  const [selecting, setSelecting] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<SongId>>(new Set());
+  // Only songs that pass the search and filters count as selected, so nothing unseen gets changed.
+  const selected = useMemo(
+    () => (selecting ? data.filter((row) => ticked.has(row.id)).map((row) => row.id) : []),
+    [selecting, data, ticked],
+  );
+  useEffect(() => onSelectionChange?.(selected), [selected, onSelectionChange]);
+
+  const toggle = (id: SongId, on: boolean) => {
+    const next = new Set(ticked);
+    if (on) next.add(id);
+    else next.delete(id);
+    setTicked(next);
+  };
   const columns = useMemo(() => allColumns(properties), [properties]);
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
@@ -157,6 +188,17 @@ export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAd
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
           {rows.length.toLocaleString()} songs · Shift-click headers to sort by several
         </Typography>
+        {selectable && (
+          <Button
+            variant={selecting ? 'contained' : 'outlined'}
+            onClick={() => {
+              setSelecting(!selecting);
+              setTicked(new Set());
+            }}
+          >
+            {selecting ? 'Done selecting' : 'Select'}
+          </Button>
+        )}
         <ColumnChooser columns={columns} view={view} onChange={setView} />
       </Box>
       <TableContainer
@@ -167,10 +209,23 @@ export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAd
           stickyHeader
           size="small"
           aria-rowcount={rows.length + 1}
-          sx={{ tableLayout: 'fixed', minWidth: visible.reduce((sum, column) => sum + column.width, 0) }}
+          sx={{
+            tableLayout: 'fixed',
+            minWidth: visible.reduce((sum, column) => sum + column.width, selecting ? CHECKBOX_WIDTH : 0),
+          }}
         >
           <TableHead>
             <TableRow>
+              {selecting && (
+                <TableCell padding="checkbox" sx={{ width: CHECKBOX_WIDTH, bgcolor: 'background.paper' }}>
+                  <Checkbox
+                    checked={data.length > 0 && selected.length === data.length}
+                    indeterminate={selected.length > 0 && selected.length < data.length}
+                    onChange={(_event, on) => setTicked(new Set(on ? data.map((row) => row.id) : []))}
+                    slotProps={{ input: { 'aria-label': 'Select all songs' } }}
+                  />
+                </TableCell>
+              )}
               {headers.map((header) => {
                 const column = header.column;
                 const direction = column.getIsSorted();
@@ -202,7 +257,23 @@ export function SongTable({ songIds, viewKey, defaultColumns, searchable, dateAd
             {items.map((item) => {
               const row = rows[item.index]!;
               return (
-                <TableRow key={row.id} hover aria-rowindex={item.index + 2} sx={{ height: ROW_HEIGHT }}>
+                <TableRow
+                  key={row.id}
+                  hover
+                  selected={selecting && ticked.has(row.id)}
+                  aria-rowindex={item.index + 2}
+                  sx={{ height: ROW_HEIGHT }}
+                >
+                  {selecting && (
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={ticked.has(row.id)}
+                        onChange={(_event, on) => toggle(row.original.id, on)}
+                        slotProps={{ input: { 'aria-label': `Select ${row.original.song.title}` } }}
+                      />
+                    </TableCell>
+                  )}
                   {visible.map((column) => (
                     <TableCell key={column.key} sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {column.property ? (

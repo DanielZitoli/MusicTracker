@@ -1,10 +1,15 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { useAppSelector } from '../../app/store';
 import { SongTable } from '../../components/SongTable';
 import { GENRE_ID, LANGUAGE_ID } from '../../domain/builtins';
+import type { SongId } from '../../domain/types';
 import { selectSongIds } from '../../store/selectors';
+import { BulkTagDialog } from './BulkTagDialog';
 import { FilterBar } from './FilterBar';
 import { ImportExportCards } from './ImportExportCards';
 import { UploadArea } from './UploadArea';
@@ -17,6 +22,8 @@ export function SongBankPage() {
   const songIds = useAppSelector(selectSongIds);
   const importer = useImport();
   const filtered = useFilteredSongs();
+  const [selected, setSelected] = useState<SongId[]>([]);
+  const [tagging, setTagging] = useState(false);
 
   return (
     <Stack spacing={3}>
@@ -34,15 +41,26 @@ export function SongBankPage() {
           <ImportExportCards onImportLibrary={importer.chooseFiles} />
           <Typography variant="h2">Song Bank</Typography>
           <FilterBar />
+          {selected.length > 0 && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Typography sx={{ fontWeight: 700 }}>{selected.length.toLocaleString()} selected</Typography>
+              <Button variant="contained" onClick={() => setTagging(true)}>
+                Bulk tag
+              </Button>
+            </Box>
+          )}
           <SongTable
             songIds={filtered.songIds}
             viewKey="songBank"
             defaultColumns={DEFAULT_COLUMNS}
             searchable
+            selectable
+            onSelectionChange={setSelected}
             dateAddedSourceId={filtered.sourceId}
           />
         </>
       )}
+      {tagging && <BulkTagDialog songIds={selected} onClose={() => setTagging(false)} />}
       {importer.elements}
     </Stack>
   );
