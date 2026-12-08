@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Popover from '@mui/material/Popover';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { useAppSelector } from '../app/store';
 import { editTags, type TagEdit } from '../domain/tags';
-import type { PropertyId, SongId } from '../domain/types';
+import type { PropertyDef, PropertyId, SongId } from '../domain/types';
 import { useEditUser } from '../store/useEditUser';
+import { NumberValueField } from './NumberValueField';
 import { TagValueInput } from './TagValueInput';
 
 interface Props {
@@ -41,7 +41,7 @@ export function TagEditor({ songId, propertyId, position, onClose }: Props) {
         {title}
       </Typography>
       {def.type === 'number' ? (
-        <NumberEditor label={def.name} initial={value} def={def} apply={apply} onClose={onClose} />
+        <NumberEditor initial={value} def={def} apply={apply} onClose={onClose} />
       ) : (
         <TagValueInput def={def} value={value} onChange={apply} autoFocus />
       )}
@@ -51,15 +51,13 @@ export function TagEditor({ songId, propertyId, position, onClose }: Props) {
 
 /** Numbers are saved on Enter or "Save", not on every keystroke. */
 function NumberEditor({
-  label,
   initial,
   def,
   apply,
   onClose,
 }: {
-  label: string;
   initial: unknown;
-  def: { min: number; max: number; step: number };
+  def: PropertyDef & { type: 'number' };
   apply: (change: TagEdit) => void;
   onClose: () => void;
 }) {
@@ -72,18 +70,9 @@ function NumberEditor({
         apply(text.trim() ? { type: 'set', value: Number(text) } : { type: 'clear' });
         onClose();
       }}
-      sx={{ display: 'flex', gap: 1, alignItems: 'center' }}
+      sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}
     >
-      <TextField
-        autoFocus
-        type="number"
-        size="small"
-        label={`${label} (${def.min} to ${def.max})`}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        slotProps={{ htmlInput: { min: def.min, max: def.max, step: def.step } }}
-        sx={{ flex: 1 }}
-      />
+      <NumberValueField autoFocus def={def} value={text} onChange={setText} />
       <Button type="submit" variant="contained">
         Save
       </Button>

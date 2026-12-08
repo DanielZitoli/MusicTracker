@@ -40,14 +40,18 @@ const isValid = (data: UserData) => librarySchema.safeParse({ ...emptyLibrary(),
 
 describe('properties', () => {
   test('creates and renames, enforcing unique names', () => {
-    const created = edit.createProperty(user(), ' My  Rating ', { type: 'number', min: 1, max: 5, step: 1 });
+    const created = edit.createProperty(user(), ' My  Rating ', { type: 'number', integer: true, min: 1, max: 5 });
     expect(created.user.properties[created.id]?.name).toBe('My Rating');
     expect(isValid(created.user)).toBe(true);
     expect(() => edit.createProperty(created.user, 'my rating', { type: 'boolean' })).toThrow(/already used/);
     expect(() => edit.createProperty(user(), 'Title', { type: 'boolean' })).toThrow(/already used/);
     expect(() => edit.renameProperty(user(), GENRE, 'Style')).toThrow(/cannot be renamed/);
     expect(() => edit.deleteProperty(user(), GENRE)).toThrow(/cannot be deleted/);
-    expect(() => edit.createProperty(user(), 'N', { type: 'number', min: 5, max: 5, step: 1 })).toThrow(/maximum/);
+    const number = (integer: boolean, min: number | null, max: number | null) =>
+      edit.createProperty(user(), 'N', { type: 'number', integer, min, max });
+    expect(() => number(true, 5, 5)).toThrow(/highest/);
+    expect(() => number(true, 0.5, 5)).toThrow(/whole limits/);
+    expect(isValid(number(false, null, null).user)).toBe(true);
   });
 
   test('deleting a property drops its tags and leaves rules for the playlist to flag', () => {
@@ -108,11 +112,13 @@ describe('properties', () => {
     expect(tagsOf(edit.setMulti(user(), GENRE, false), 'b')).toEqual(['shoegaze']);
   });
 
-  test('narrowing a number range clamps', () => {
-    const created = edit.createProperty(user(), 'Rating', { type: 'number', min: 0, max: 10, step: 1 });
-    const data = { ...created.user, tags: { a: { [created.id]: 9 }, b: { [created.id]: 3 } } };
-    const range = { min: 0, max: 5, step: 1 };
-    expect(edit.countOutside(data, created.id, range, ['a', 'b'])).toBe(1);
-    expect(edit.setRange(data, created.id, range).tags.a?.[created.id]).toBe(5);
+  test('changing a number format rounds and clamps existing values', () => {
+    const created = edit.createProperty(user(), 'Rating', { type: 'number', integer: false, min: null, max: null });
+    const data = { ...created.user, tags: { a: { [created.id]: 9 }, b: { [created.id]: 2.4 }, c: { [created.id]: 3 } } };
+    const format = { integer: true, min: null, max: 5 };
+    expect(edit.countAdjusted(data, created.id, format, ['a', 'b', 'c'])).toBe(2);
+    const next = edit.setNumberFormat(data, created.id, format);
+    expect(['a', 'b', 'c'].map((song) => next.tags[song]?.[created.id])).toEqual([5, 2, 3]);
+    expect(edit.setNumberFormat(next, created.id, format)).toBe(next);
   });
 });

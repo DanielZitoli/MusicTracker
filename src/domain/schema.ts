@@ -49,7 +49,13 @@ const treeNodeSchema = z.object({ id, label: z.string(), parentId: id.nullable()
 
 const propertyBase = { id, name: z.string() };
 const propertySchema = z.discriminatedUnion('type', [
-  z.object({ ...propertyBase, type: z.literal('number'), min: z.number(), max: z.number(), step: z.number() }),
+  z.object({
+    ...propertyBase,
+    type: z.literal('number'),
+    integer: z.boolean(),
+    min: z.number().nullable(),
+    max: z.number().nullable(),
+  }),
   z.object({ ...propertyBase, type: z.literal('boolean') }),
   z.object({
     ...propertyBase,

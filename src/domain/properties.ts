@@ -3,21 +3,21 @@
 import { isBuiltIn } from './builtins';
 import { newId } from './ids';
 import { cleanName, nameProblem, RESERVED_PROPERTY_NAMES, sameName } from './names';
-import { tidyValues } from './tags';
+import { fitNumber, tidyValues } from './tags';
 import { childrenOf, descendantsOf } from './tree';
 import type { NodeId, PropertyDef, PropertyId, SmartPlaylist, SongId, TagValue, UserData } from './types';
 
 export class EditError extends Error {}
 
 export type NewProperty =
-  | { type: 'number'; min: number; max: number; step: number }
+  | ({ type: 'number' } & NumberFormat)
   | { type: 'boolean' }
   | { type: 'select'; multi: boolean };
 
-export interface NumberRange {
-  min: number;
-  max: number;
-  step: number;
+export interface NumberFormat {
+  integer: boolean;
+  min: number | null;
+  max: number | null;
 }
 
 function get(user: UserData, id: PropertyId): PropertyDef {
@@ -43,10 +43,13 @@ export const takenPropertyNames = (user: UserData, except?: PropertyId): string[
   ...RESERVED_PROPERTY_NAMES,
 ];
 
-function checkRange({ min, max, step }: NumberRange) {
-  if (![min, max, step].every(Number.isFinite)) throw new EditError('Enter numbers for the range.');
-  if (min >= max) throw new EditError('The maximum must be more than the minimum.');
-  if (step <= 0) throw new EditError('The step must be more than zero.');
+function checkFormat({ integer, min, max }: NumberFormat) {
+  const limits = [min, max].filter((limit) => limit !== null);
+  if (!limits.every(Number.isFinite)) throw new EditError('Enter numbers for the limits.');
+  if (integer && !limits.every(Number.isInteger)) throw new EditError('Whole numbers need whole limits.');
+  if (min !== null && max !== null && min >= max) {
+    throw new EditError('The highest must be more than the lowest.');
+  }
 }
 
 /** Rewrites one property's tag on every song; undefined or an empty list removes it. */
@@ -97,8 +100,8 @@ export function createProperty(user: UserData, name: string, options: NewPropert
   const base = { id: newId('prop'), name: cleanName(name) };
   let def: PropertyDef;
   if (options.type === 'number') {
-    checkRange(options);
-    def = { ...base, type: 'number', min: options.min, max: options.max, step: options.step };
+    checkFormat(options);
+    def = { ...base, type: 'number', integer: options.integer, min: options.min, max: options.max };
   } else if (options.type === 'boolean') {
     def = { ...base, type: 'boolean' };
   } else {
@@ -269,18 +272,20 @@ export function setMulti(user: UserData, propertyId: PropertyId, multi: boolean)
   return retag(put(user, { ...def, multi }), propertyId);
 }
 
-export const countOutside = (user: UserData, propertyId: PropertyId, range: NumberRange, songIds: SongId[]) =>
+/** How many songs' numbers would change under the new format. */
+export const countAdjusted = (user: UserData, propertyId: PropertyId, format: NumberFormat, songIds: SongId[]) =>
   songIds.filter((songId) => {
     const value = user.tags[songId]?.[propertyId];
-    return typeof value === 'number' && (value < range.min || value > range.max);
+    return typeof value === 'number' && fitNumber(format, value) !== value;
   }).length;
 
-/** Values outside a narrower range are moved to its nearest end. */
-export function setRange(user: UserData, propertyId: PropertyId, range: NumberRange): UserData {
+/** Values the new format does not allow are rounded or moved to the nearest limit. */
+export function setNumberFormat(user: UserData, propertyId: PropertyId, format: NumberFormat): UserData {
   const def = get(user, propertyId);
   if (def.type !== 'number') return user;
-  checkRange(range);
-  return mapTags(put(user, { ...def, ...range }), propertyId, (value) =>
-    typeof value === 'number' ? Math.min(range.max, Math.max(range.min, value)) : value,
+  checkFormat(format);
+  if (def.integer === format.integer && def.min === format.min && def.max === format.max) return user;
+  return mapTags(put(user, { ...def, ...format }), propertyId, (value) =>
+    typeof value === 'number' ? fitNumber(format, value) : value,
   );
 }

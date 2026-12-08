@@ -1,4 +1,3 @@
-import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
@@ -8,6 +7,7 @@ import { FormDialog } from '../../components/dialogs';
 import { createProperty, type NewProperty } from '../../domain/properties';
 import type { PropertyDef, PropertyId } from '../../domain/types';
 import { useEditUser } from '../../store/useEditUser';
+import { NumberFormatFields, toFormat, type NumberDraft } from './NumberFormatFields';
 
 /** Trees are not offered: Genre is the only one. */
 type CreatableType = Exclude<PropertyDef['type'], 'tree'>;
@@ -23,15 +23,11 @@ export function NewPropertyDialog({ onClose, onCreated }: { onClose: () => void;
   const [name, setName] = useState('');
   const [type, setType] = useState<CreatableType>('select');
   const [multi, setMulti] = useState(true);
-  const [range, setRange] = useState({ min: '1', max: '5', step: '1' });
+  const [number, setNumber] = useState<NumberDraft>({ integer: true, min: '', max: '' });
 
   const submit = () => {
     const options: NewProperty =
-      type === 'number'
-        ? { type, min: toNumber(range.min), max: toNumber(range.max), step: toNumber(range.step) }
-        : type === 'boolean'
-          ? { type }
-          : { type, multi };
+      type === 'number' ? { type, ...toFormat(number) } : type === 'boolean' ? { type } : { type, multi };
     let id = '';
     const problem = edit(`Added property ${name.trim()}`, (user) => {
       const created = createProperty(user, name, options);
@@ -58,23 +54,7 @@ export function NewPropertyDialog({ onClose, onCreated }: { onClose: () => void;
           control={<Checkbox checked={multi} onChange={(_event, checked) => setMulti(checked)} />}
         />
       )}
-      {type === 'number' && (
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          {(['min', 'max', 'step'] as const).map((key) => (
-            <TextField
-              key={key}
-              type="number"
-              label={{ min: 'Minimum', max: 'Maximum', step: 'Step' }[key]}
-              value={range[key]}
-              onChange={(event) => setRange({ ...range, [key]: event.target.value })}
-              slotProps={{ htmlInput: { step: 'any' } }}
-            />
-          ))}
-        </Box>
-      )}
+      {type === 'number' && <NumberFormatFields value={number} onChange={setNumber} />}
     </FormDialog>
   );
 }
-
-/** A blank box is not zero. */
-const toNumber = (text: string) => (text.trim() ? Number(text) : Number.NaN);

@@ -93,7 +93,8 @@ export interface SourceEntry {
 }
 
 export type PropertyDef = { id: PropertyId; name: string } & (
-  | { type: 'number'; min: number; max: number; step: number }
+  /** A null limit means there is none. */
+  | { type: 'number'; integer: boolean; min: number | null; max: number | null }
   | { type: 'boolean' }
   | { type: 'select'; multi: boolean; options: Option[] }
   | { type: 'tree'; multi: boolean; nodes: Record<NodeId, TreeNode> }

@@ -103,8 +103,8 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
 - **Similarity Measures** (below Filters, not in sketches; milestone 8): cards with name + weighted features, with (+).
 
 ### Property page (not in sketches), e.g. "Language"
-- Add, rename, merge and delete options (or tree nodes for custom tree properties), with song counts.
-- Property settings: name, single or multiple values, number range.
+- Add, rename, merge and delete options, with song counts.
+- Property settings: name, single or multiple values; for numbers, whole or decimal and optional limits.
 
 ### Mood detail page (sketch p.3), e.g. "Chill"
 - One pill per feature: Energy [Low], Valence [Off], Danceability [Low]. Each cycles Low / Off / High, with a weight (default 1×).
@@ -163,7 +163,7 @@ type SourceId = string; type PropertyId = string; type OptionId = string; type N
 type MoodId = string; type MeasureId = string; type PlaylistId = string;
 
 interface LibraryFile {
-  schemaVersion: 2;              // 2 added the built-in properties
+  schemaVersion: 3;              // 2 added the built-in properties; 3 reshaped trees and numbers
   catalog: {
     songs:   Record<SongId, Song>;
     artists: Record<ArtistId, Artist>;
@@ -217,10 +217,10 @@ interface Source {
 }
 
 type PropertyDef = { id: PropertyId; name: string } & (
-  | { type: 'number';  min: number; max: number; step: number }
+  | { type: 'number';  integer: boolean; min: number | null; max: number | null }   // null = no limit
   | { type: 'boolean' }
   | { type: 'select';  multi: boolean; options: Option[] }
-  | { type: 'tree';    multi: boolean; nodes: Record<NodeId, TreeNode> }
+  | { type: 'tree';    multi: boolean; nodes: Record<NodeId, TreeNode> }            // Genre only
 );
 
 interface Option   { id: OptionId; label: string }
@@ -249,7 +249,7 @@ Because CSVs carry names that must resolve back to IDs, creating or renaming enf
 Mood names are unique and cannot reuse a property name (both appear as table columns). Similarity measure names are unique. Playlist names are unique, because the TuneMyMusic export groups tracks by playlist name.
 
 ### Rules
-- **Genre** is a built-in `tree` property with `multi: true`. Language is a built-in `select` property with `multi: true`. Users can create more of any type.
+- **Genre** is a built-in `tree` property with `multi: true`, and the only tree. Language is a built-in `select` property with `multi: true`. Users can create list, number and yes/no properties.
 - **Trees** are stored as a flat list where each node has a `parentId`.
   - A song is tagged with its most specific node(s) only; ancestors are implied.
   - A filter on a node matches songs tagged with it **or any descendant**.
@@ -268,7 +268,7 @@ Mood names are unique and cannot reuse a property name (both appear as table col
   - Rename: free.
   - Change type: not allowed.
   - Single to multiple values: free. Multiple to single: warn with the number of affected songs; keep the first value.
-  - Narrow a number's range: warn, then clamp outside values.
+  - Change a number's limits, or switch decimals to whole numbers: warn, then clamp and round.
   - Delete: confirm, listing the number of tagged songs and the playlists that use it.
 - A playlist rule that references a deleted property is marked **broken**, and the playlist is empty until the rule is fixed or removed. Never silently drop a rule.
 

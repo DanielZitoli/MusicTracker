@@ -1,6 +1,22 @@
 import { ancestorsOf, descendantsOf, flattenTree, mostSpecific, pathLabel } from './tree';
 import type { PropertyDef, PropertyId, SongId, TagValue, UserData } from './types';
 
+type NumberLimits = { integer: boolean; min: number | null; max: number | null };
+
+/** The nearest value the number property allows. */
+export function fitNumber({ integer, min, max }: NumberLimits, value: number): number {
+  const inside = Math.min(max ?? value, Math.max(min ?? value, value));
+  return integer ? Math.round(inside) : inside;
+}
+
+/** "Whole number from 1 to 5" */
+export function describeNumber({ integer, min, max }: NumberLimits): string {
+  const kind = integer ? 'Whole number' : 'Decimal number';
+  if (min !== null && max !== null) return `${kind} from ${min} to ${max}`;
+  if (min !== null) return `${kind}, at least ${min}`;
+  return max !== null ? `${kind}, at most ${max}` : kind;
+}
+
 export type TagEdit =
   /** Select and tree properties. For single-value ones, "add" sets the value. */
   | { type: 'add' | 'remove' | 'replace'; values: string[] }
@@ -22,7 +38,7 @@ function nextValue(def: PropertyDef, current: TagValue | undefined, edit: TagEdi
   if (edit.type === 'clear') return undefined;
   if (def.type === 'number') {
     if (edit.type !== 'set' || typeof edit.value !== 'number' || !Number.isFinite(edit.value)) return current;
-    return Math.min(def.max, Math.max(def.min, edit.value));
+    return fitNumber(def, edit.value);
   }
   if (def.type === 'boolean') {
     return edit.type === 'set' && typeof edit.value === 'boolean' ? edit.value : current;

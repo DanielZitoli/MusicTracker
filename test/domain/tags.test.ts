@@ -44,7 +44,8 @@ function user(): UserData {
   base.properties = {
     genre: { id: 'genre', name: 'Genre', type: 'tree', multi: true, nodes },
     one: { id: 'one', name: 'One', type: 'select', multi: false, options: [{ id: 'x', label: 'X' }, { id: 'y', label: 'Y' }] },
-    rating: { id: 'rating', name: 'Rating', type: 'number', min: 1, max: 5, step: 1 },
+    rating: { id: 'rating', name: 'Rating', type: 'number', integer: true, min: 1, max: 5 },
+    score: { id: 'score', name: 'Score', type: 'number', integer: false, min: null, max: null },
     seen: { id: 'seen', name: 'Seen', type: 'boolean' },
   };
   return base;
@@ -78,6 +79,8 @@ describe('editTags', () => {
 
   test('clamps numbers, keeps false distinct from untagged, ignores unknown values', () => {
     expect(value(apply(user(), 'rating', { type: 'set', value: 9 }), 'rating')).toBe(5);
+    expect(value(apply(user(), 'rating', { type: 'set', value: 2.6 }), 'rating')).toBe(3);
+    expect(value(apply(user(), 'score', { type: 'set', value: -12.75 }), 'score')).toBe(-12.75);
     expect(value(apply(user(), 'seen', { type: 'set', value: false }), 'seen')).toBe(false);
     const data = user();
     expect(apply(data, 'genre', { type: 'add', values: ['nope'] })).toBe(data);

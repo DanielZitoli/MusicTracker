@@ -14,19 +14,19 @@ import { useAppSelector } from '../../app/store';
 import { FormDialog } from '../../components/dialogs';
 import { isBuiltIn } from '../../domain/builtins';
 import {
+  countAdjusted,
   countMultiValued,
-  countOutside,
   deleteProperty,
   playlistsUsing,
   renameProperty,
   setMulti,
-  setRange,
-  type NumberRange,
+  setNumberFormat,
 } from '../../domain/properties';
 import type { PropertyDef } from '../../domain/types';
 import { selectSongIds } from '../../store/selectors';
 import { useEditUser } from '../../store/useEditUser';
 import { TYPE_LABELS } from './NewPropertyDialog';
+import { NumberFormatFields, toDraft, toFormat } from './NumberFormatFields';
 import { OptionList } from './OptionList';
 
 export function PropertyPage() {
@@ -76,7 +76,7 @@ function PropertyDetails({ def }: { def: Exclude<PropertyDef, { type: 'tree' }> 
               control={<Switch checked={def.multi} onChange={(_event, checked) => changeMulti(checked)} />}
             />
           )}
-          {def.type === 'number' && <RangeFields key={`${def.min}:${def.max}:${def.step}`} def={def} />}
+          {def.type === 'number' && <NumberSettings key={`${def.integer}:${def.min}:${def.max}`} def={def} />}
           {def.type === 'boolean' && <Typography color="text.secondary">Songs are tagged Yes or No.</Typography>}
         </Stack>
       </Card>
@@ -152,50 +152,41 @@ function NameField({ def }: { def: PropertyDef }) {
   );
 }
 
-function RangeFields({ def }: { def: PropertyDef & { type: 'number' } }) {
+function NumberSettings({ def }: { def: PropertyDef & { type: 'number' } }) {
   const edit = useEditUser();
   const user = useAppSelector((state) => state.user);
   const songIds = useAppSelector(selectSongIds);
-  const [text, setText] = useState({ min: String(def.min), max: String(def.max), step: String(def.step) });
+  const [draft, setDraft] = useState(() => toDraft(def));
   const [error, setError] = useState<string | null>(null);
-  const [clamping, setClamping] = useState<number | null>(null);
+  const [adjusting, setAdjusting] = useState<number | null>(null);
 
-  const toNumber = (value: string) => (value.trim() ? Number(value) : Number.NaN);
-  const range: NumberRange = { min: toNumber(text.min), max: toNumber(text.max), step: toNumber(text.step) };
-  const apply = () => edit(`Changed ${def.name}`, (u) => setRange(u, def.id, range));
+  const format = toFormat(draft);
+  const apply = () => edit(`Changed ${def.name}`, (u) => setNumberFormat(u, def.id, format));
 
   const save = () => {
-    const outside = range.min < range.max ? countOutside(user, def.id, range, songIds) : 0;
-    if (outside > 0) setClamping(outside);
+    const sensible = format.min === null || format.max === null || format.min < format.max;
+    const changed = sensible ? countAdjusted(user, def.id, format, songIds) : 0;
+    if (changed > 0) setAdjusting(changed);
     else setError(apply());
   };
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-        {(['min', 'max', 'step'] as const).map((key) => (
-          <TextField
-            key={key}
-            type="number"
-            label={{ min: 'Minimum', max: 'Maximum', step: 'Step' }[key]}
-            value={text[key]}
-            onChange={(event) => setText({ ...text, [key]: event.target.value })}
-            slotProps={{ htmlInput: { step: 'any' } }}
-            sx={{ width: 130 }}
-          />
-        ))}
-        <Button variant="outlined" onClick={save}>
-          Save range
-        </Button>
-      </Box>
+      <NumberFormatFields value={draft} onChange={setDraft} />
+      <Button onClick={save} sx={{ mt: 2 }}>
+        Save
+      </Button>
       {error && (
         <Alert severity="error" sx={{ mt: 1 }}>
           {error}
         </Alert>
       )}
-      {clamping !== null && (
-        <FormDialog title="Narrow the range?" confirmLabel="Narrow it" onClose={() => setClamping(null)} onSubmit={apply}>
-          <Typography>{clamping.toLocaleString()} songs have values outside it. They move to the nearest end.</Typography>
+      {adjusting !== null && (
+        <FormDialog title="Change existing values?" confirmLabel="Change them" onClose={() => setAdjusting(null)} onSubmit={apply}>
+          <Typography>
+            {adjusting.toLocaleString()} songs have values that no longer fit. They will be rounded or moved to the
+            nearest limit.
+          </Typography>
         </FormDialog>
       )}
     </Box>

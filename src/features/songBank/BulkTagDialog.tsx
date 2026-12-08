@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { useAppSelector } from '../../app/store';
 import { FormDialog } from '../../components/dialogs';
+import { NumberValueField } from '../../components/NumberValueField';
 import { TagValueInput } from '../../components/TagValueInput';
 import { GENRE_ID } from '../../domain/builtins';
 import { editTags, valueChoices, type TagEdit } from '../../domain/tags';
@@ -28,6 +29,7 @@ export function BulkTagDialog({ songIds, onClose }: { songIds: SongId[]; onClose
   const [propertyId, setPropertyId] = useState(GENRE_ID);
   const [mode, setMode] = useState<Mode>(() => modesFor(properties[GENRE_ID]!)[0]!);
   const [value, setValue] = useState<TagValue | undefined>(undefined);
+  const [numberText, setNumberText] = useState('');
   const def = properties[propertyId];
   if (!def) return null;
 
@@ -35,6 +37,7 @@ export function BulkTagDialog({ songIds, onClose }: { songIds: SongId[]; onClose
     setPropertyId(id);
     setMode(modesFor(properties[id]!)[0]!);
     setValue(undefined);
+    setNumberText('');
   };
 
   const change = (): TagEdit | null => {
@@ -82,12 +85,13 @@ export function BulkTagDialog({ songIds, onClose }: { songIds: SongId[]; onClose
 
       {mode !== 'clear' &&
         (def.type === 'number' ? (
-          <TextField
-            type="number"
-            label={`${def.name} (${def.min} to ${def.max})`}
-            value={typeof value === 'number' ? value : ''}
-            onChange={(event) => setValue(event.target.value === '' ? undefined : Number(event.target.value))}
-            slotProps={{ htmlInput: { min: def.min, max: def.max, step: def.step } }}
+          <NumberValueField
+            def={def}
+            value={numberText}
+            onChange={(text) => {
+              setNumberText(text);
+              setValue(text.trim() ? Number(text) : undefined);
+            }}
           />
         ) : (
           <TagValueInput

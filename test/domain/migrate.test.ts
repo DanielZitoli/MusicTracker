@@ -98,6 +98,19 @@ describe('migrate', () => {
     expect(user.tags['spotify:track:abc']).toEqual({ prop_scene: ['node_ldn'] });
   });
 
+  test('replaces the "step" of a version 2 number property', () => {
+    const old = structuredClone(emptyLibrary()) as unknown as {
+      schemaVersion: number;
+      user: { properties: Record<string, unknown> };
+    };
+    old.schemaVersion = 2;
+    old.user.properties.prop_a = { id: 'prop_a', name: 'A', type: 'number', min: 1, max: 5, step: 1 };
+    old.user.properties.prop_b = { id: 'prop_b', name: 'B', type: 'number', min: 0, max: 1, step: 0.1 };
+    const { properties } = migrate(old).user;
+    expect(properties.prop_a).toEqual({ id: 'prop_a', name: 'A', type: 'number', integer: true, min: 1, max: 5 });
+    expect(properties.prop_b).toMatchObject({ integer: false, min: 0, max: 1 });
+  });
+
   test('says where a damaged library is wrong', () => {
     const library = fullLibrary();
     library.catalog.songs['spotify:track:abc123']!.isrc = 'bad';

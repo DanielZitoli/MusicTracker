@@ -12,11 +12,16 @@ const steps: Record<number, Step> = {
     const user = (library.user ?? {}) as { properties?: object };
     return { ...library, user: { ...user, properties: { ...builtInProperties(), ...user.properties } } };
   },
-  // 3 makes Genre the only tree. Other trees become flat lists of paths; tags keep their IDs.
+  // 3 makes Genre the only tree (others become flat lists of paths, and tags keep their IDs),
+  // and replaces a number property's "step" with whole-or-decimal.
   2: (library) => {
     const user = (library.user ?? {}) as { properties?: Record<string, Record<string, unknown>> };
     const properties = Object.fromEntries(
       Object.entries(user.properties ?? {}).map(([id, def]) => {
+        if (def.type === 'number') {
+          const { step, ...rest } = def;
+          return [id, { ...rest, integer: Number.isInteger(step) }];
+        }
         if (id === GENRE_ID || def.type !== 'tree') return [id, def];
         const { nodes, ...rest } = def as { nodes: Nodes };
         const options = flattenTree(nodes).map(({ node }) => ({ id: node.id, label: pathLabel(nodes, node.id) }));
