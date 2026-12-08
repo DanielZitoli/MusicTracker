@@ -1,6 +1,8 @@
 import { createTheme } from '@mui/material/styles';
 
 const border = '#e6e3ee';
+// Menus and pop-up lists float, so they keep a soft shadow.
+const floating = { border: `1px solid ${border}`, boxShadow: '0 8px 24px rgb(31 27 45 / 8%)' };
 
 export const theme = createTheme({
   palette: {
@@ -26,10 +28,8 @@ export const theme = createTheme({
     MuiCard: {
       defaultProps: { variant: 'outlined' },
     },
-    // Menus and dialogs float, so they keep a soft shadow.
-    MuiMenu: {
-      styleOverrides: { paper: { border: `1px solid ${border}`, boxShadow: '0 8px 24px rgb(31 27 45 / 8%)' } },
-    },
+    MuiMenu: { styleOverrides: { paper: floating } },
+    MuiAutocomplete: { styleOverrides: { paper: floating } },
     MuiTabs: {
       styleOverrides: {
         root: { minHeight: 0, padding: 4, borderRadius: 999, border: `1px solid ${border}`, background: '#ffffff' },

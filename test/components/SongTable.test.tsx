@@ -5,15 +5,19 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { makeStore } from '../../src/app/store';
 import { SongTable } from '../../src/components/SongTable';
-import { resolveView } from '../../src/components/SongTable/columns';
+import { resolveView, SONG_COLUMNS } from '../../src/components/SongTable/columns';
 import { mergeImport } from '../../src/domain/importMerge';
 import { emptyLibrary } from '../../src/domain/migrate';
 import { parseExportifyCsv } from '../../src/io/exportify';
 import { catalogImported } from '../../src/store/catalogSlice';
+import { tableViewChanged } from '../../src/store/uiSlice';
 
 const parsed = parseExportifyCsv('Liked_Songs.csv', readFileSync('test/fixtures/Liked_Songs.csv', 'utf8'));
 const catalog = mergeImport(emptyLibrary().catalog, [parsed], { replaces: {}, remove: [] }, 'now');
 const defaults = ['title', 'artist', 'energy'];
+
+// Property columns start visible; most of these tests only care about the others.
+const hideProperties = { prop_genre: false, prop_language: false };
 
 // jsdom has no layout, so give the scroll area a height for the virtualizer.
 beforeAll(() => {
@@ -25,6 +29,8 @@ afterEach(cleanup);
 function renderTable() {
   const store = makeStore();
   store.dispatch(catalogImported(catalog));
+  const view = { columnOrder: defaults, columnVisibility: hideProperties, sorting: [] };
+  store.dispatch(tableViewChanged({ viewKey: 'test', view }));
   render(
     <Provider store={store}>
       <SongTable songIds={Object.keys(catalog.songs)} viewKey="test" defaultColumns={defaults} />
@@ -72,10 +78,34 @@ describe('SongTable', () => {
     const view = resolveView(
       { columnOrder: ['gone', 'energy'], columnVisibility: { energy: false }, sorting: [{ id: 'gone', desc: true }] },
       defaults,
+      SONG_COLUMNS,
     );
-    expect(view.columnOrder[0]).toBe('energy');
+    expect(view.columnOrder).toContain('energy');
     expect(view.columnOrder).not.toContain('gone');
     expect(view.columnVisibility).toMatchObject({ title: true, artist: true, energy: false, album: false });
     expect(view.sorting).toEqual([]);
+  });
+
+  test('puts a newer default column where it belongs in an older saved view', () => {
+    const columns = [...SONG_COLUMNS, { key: 'prop_x', label: 'X', width: 1, value: () => undefined }];
+    const view = resolveView(
+      { columnOrder: ['title', 'artist', 'album'], columnVisibility: {}, sorting: [] },
+      ['title', 'artist', 'prop_x', 'energy'],
+      columns,
+    );
+    expect(view.columnOrder.slice(0, 5)).toEqual(['title', 'artist', 'prop_x', 'energy', 'album']);
+  });
+
+  test('tags a song from its cell', () => {
+    const store = renderTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose columns' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Language' }));
+    fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Language' }), { key: 'Escape' });
+
+    const title = firstTitle();
+    fireEvent.click(screen.getByRole('button', { name: `Edit Language for ${title}` }));
+    fireEvent.click(screen.getByRole('option', { name: 'English' }));
+    expect(Object.values(store.getState().user.tags)).toEqual([{ prop_language: ['opt_english'] }]);
+    expect(store.getState().history.past).toHaveLength(1);
   });
 });

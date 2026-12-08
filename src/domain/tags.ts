@@ -1,4 +1,4 @@
-import { ancestorsOf, descendantsOf, mostSpecific } from './tree';
+import { ancestorsOf, descendantsOf, flattenTree, mostSpecific, pathLabel } from './tree';
 import type { PropertyDef, PropertyId, SongId, TagValue, UserData } from './types';
 
 export type TagEdit =
@@ -84,4 +84,11 @@ export function valueCounts(user: UserData, propertyId: PropertyId, songIds: Son
     for (const id of all) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   return counts;
+}
+
+/** What can be picked for a list or tree property, in display order. */
+export function valueChoices(def: PropertyDef): { id: string; label: string }[] {
+  if (def.type === 'select') return def.options;
+  if (def.type !== 'tree') return [];
+  return flattenTree(def.nodes).map(({ node }) => ({ id: node.id, label: pathLabel(def.nodes, node.id) }));
 }

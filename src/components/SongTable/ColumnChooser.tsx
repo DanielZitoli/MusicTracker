@@ -8,16 +8,16 @@ import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import { useState } from 'react';
 import type { TableViewState } from '../../sync/deviceSettings';
-import { SONG_COLUMNS, type ColumnKey } from './columns';
+import type { ColumnKey, SongColumn } from './columns';
 
 interface Props {
+  columns: SongColumn[];
   view: TableViewState;
   onChange: (view: TableViewState) => void;
 }
 
-const labels = new Map(SONG_COLUMNS.map((column) => [column.key, column.label]));
-
-export function ColumnChooser({ view, onChange }: Props) {
+export function ColumnChooser({ columns, view, onChange }: Props) {
+  const labels = new Map(columns.map((column) => [column.key, column.label]));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   const toggle = (key: ColumnKey, visible: boolean) => {

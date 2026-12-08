@@ -1,4 +1,6 @@
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
+import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -22,14 +24,15 @@ import {
   type Updater,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store';
 import type { SongId } from '../../domain/types';
 import { selectDateAdded } from '../../store/selectors';
 import { tableViewChanged } from '../../store/uiSlice';
 import type { TableViewState } from '../../sync/deviceSettings';
+import { TagEditor } from '../TagEditor';
 import { ColumnChooser } from './ColumnChooser';
-import { resolveView, SONG_COLUMNS, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
+import { allColumns, resolveView, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
 
 const ROW_HEIGHT = 44;
 
@@ -45,16 +48,15 @@ const features = tableFeatures({
   sortFns: { text: sortFn_text, basic: sortFn_basic },
 });
 
-const columnDefs: ColumnDef<typeof features, SongRow>[] = SONG_COLUMNS.map((column) => ({
-  id: column.key,
-  header: column.label,
-  accessorFn: column.value,
-  sortFn: column.numeric ? 'basic' : 'text',
-  sortUndefined: 'last',
-  sortDescFirst: column.numeric ?? false,
-}));
-
-const infoByKey = new Map(SONG_COLUMNS.map((column) => [column.key, column]));
+const toColumnDefs = (columns: SongColumn[]): ColumnDef<typeof features, SongRow>[] =>
+  columns.map((column) => ({
+    id: column.key,
+    header: column.label,
+    accessorFn: column.value,
+    sortFn: column.numeric ? 'basic' : 'text',
+    sortUndefined: 'last',
+    sortDescFirst: column.numeric ?? false,
+  }));
 
 const apply = <T,>(updater: Updater<T>, current: T): T =>
   typeof updater === 'function' ? (updater as (old: T) => T)(current) : updater;
@@ -72,9 +74,19 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
   const artists = useAppSelector((state) => state.catalog.artists);
   const dateAdded = useAppSelector(selectDateAdded);
   const saved = useAppSelector((state) => state.ui.tableViews[viewKey]);
+  const properties = useAppSelector((state) => state.user.properties);
+  const tags = useAppSelector((state) => state.user.tags);
+  /** The tag cell being edited, and where on screen it is. */
+  const [editing, setEditing] = useState<{ songId: SongId; propertyId: string; top: number; left: number } | null>(null);
 
-  const data = useMemo(() => toRows(songIds, songs, artists, dateAdded), [songIds, songs, artists, dateAdded]);
-  const view = useMemo(() => resolveView(saved, defaultColumns), [saved, defaultColumns]);
+  const data = useMemo(
+    () => toRows(songIds, songs, artists, dateAdded, tags),
+    [songIds, songs, artists, dateAdded, tags],
+  );
+  const columns = useMemo(() => allColumns(properties), [properties]);
+  const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
+  const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
+  const view = useMemo(() => resolveView(saved, defaultColumns, columns), [saved, defaultColumns, columns]);
 
   const setView = (next: TableViewState) => dispatch(tableViewChanged({ viewKey, view: next }));
 
@@ -115,7 +127,7 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
         <Typography variant="body2" color="text.secondary">
           {rows.length.toLocaleString()} songs · Shift-click headers to sort by several
         </Typography>
-        <ColumnChooser view={view} onChange={setView} />
+        <ColumnChooser columns={columns} view={view} onChange={setView} />
       </Box>
       <TableContainer
         ref={scroller}
@@ -163,7 +175,17 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
                 <TableRow key={row.id} hover aria-rowindex={item.index + 2} sx={{ height: ROW_HEIGHT }}>
                   {visible.map((column) => (
                     <TableCell key={column.key} sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      <CellValue column={column} row={row.original} />
+                      {column.property ? (
+                        <TagCell
+                          column={column}
+                          row={row.original}
+                          onEdit={({ top, left }) =>
+                            setEditing({ songId: row.original.id, propertyId: column.key, top, left })
+                          }
+                        />
+                      ) : (
+                        <CellValue column={column} row={row.original} />
+                      )}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -173,6 +195,14 @@ export function SongTable({ songIds, viewKey, defaultColumns }: SongTableProps) 
           </TableBody>
         </Table>
       </TableContainer>
+      {editing && (
+        <TagEditor
+          songId={editing.songId}
+          propertyId={editing.propertyId}
+          position={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </Box>
   );
 }
@@ -192,5 +222,38 @@ function CellValue({ column, row }: { column: SongColumn; row: SongRow }) {
       />
       <span>{text}</span>
     </Box>
+  );
+}
+
+function TagCell({
+  column,
+  row,
+  onEdit,
+}: {
+  column: SongColumn;
+  row: SongRow;
+  onEdit: (position: { top: number; left: number }) => void;
+}) {
+  const def = column.property!;
+  const value = row.tags[def.id];
+  const labels = tagLabels(def, value);
+  const text = column.value(row);
+  return (
+    <ButtonBase
+      aria-label={`Edit ${def.name} for ${row.song.title}`}
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect();
+        onEdit({ top: box.bottom, left: box.left });
+      }}
+      sx={{ width: '100%', minHeight: 28, justifyContent: 'flex-start', gap: 0.5, borderRadius: 999, overflow: 'hidden' }}
+    >
+      {labels.length > 0 ? (
+        labels.map((label) => <Chip key={label} size="small" label={label} title={label} />)
+      ) : (
+        <Box component="span" sx={{ color: text === undefined ? 'text.disabled' : 'text.primary' }}>
+          {text ?? '+'}
+        </Box>
+      )}
+    </ButtonBase>
   );
 }
