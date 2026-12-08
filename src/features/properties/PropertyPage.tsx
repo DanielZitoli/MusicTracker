@@ -12,7 +12,6 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useAppSelector } from '../../app/store';
 import { FormDialog } from '../../components/dialogs';
-import { TreeEditor } from '../../components/TreeEditor';
 import { isBuiltIn } from '../../domain/builtins';
 import {
   countMultiValued,
@@ -33,12 +32,12 @@ import { OptionList } from './OptionList';
 export function PropertyPage() {
   const { propertyId } = useParams();
   const def = useAppSelector((state) => state.user.properties[propertyId ?? '']);
-  // Also covers a property that was just deleted, or removed by undo.
-  if (!def) return <Navigate to="/properties" replace />;
+  // Genre is edited on the Properties tab itself. This also covers a property just deleted or undone.
+  if (!def || def.type === 'tree') return <Navigate to="/properties" replace />;
   return <PropertyDetails key={def.id} def={def} />;
 }
 
-function PropertyDetails({ def }: { def: PropertyDef }) {
+function PropertyDetails({ def }: { def: Exclude<PropertyDef, { type: 'tree' }> }) {
   const edit = useEditUser();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.user);
@@ -71,7 +70,7 @@ function PropertyDetails({ def }: { def: PropertyDef }) {
       <Card sx={{ p: 3 }}>
         <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
           {!builtIn && <NameField key={def.name} def={def} />}
-          {(def.type === 'select' || def.type === 'tree') && (
+          {def.type === 'select' && (
             <FormControlLabel
               label="A song can have several"
               control={<Switch checked={def.multi} onChange={(_event, checked) => changeMulti(checked)} />}
@@ -85,11 +84,6 @@ function PropertyDetails({ def }: { def: PropertyDef }) {
       {def.type === 'select' && (
         <Card sx={{ p: 3 }}>
           <OptionList propertyId={def.id} />
-        </Card>
-      )}
-      {def.type === 'tree' && (
-        <Card sx={{ p: 3 }}>
-          <TreeEditor propertyId={def.id} />
         </Card>
       )}
 

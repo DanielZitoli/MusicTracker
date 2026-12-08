@@ -12,7 +12,7 @@ export type MoodId = string;
 export type MeasureId = string;
 export type PlaylistId = string;
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface LibraryFile {
   schemaVersion: typeof SCHEMA_VERSION;

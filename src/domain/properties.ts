@@ -12,7 +12,7 @@ export class EditError extends Error {}
 export type NewProperty =
   | { type: 'number'; min: number; max: number; step: number }
   | { type: 'boolean' }
-  | { type: 'select' | 'tree'; multi: boolean };
+  | { type: 'select'; multi: boolean };
 
 export interface NumberRange {
   min: number;
@@ -101,10 +101,8 @@ export function createProperty(user: UserData, name: string, options: NewPropert
     def = { ...base, type: 'number', min: options.min, max: options.max, step: options.step };
   } else if (options.type === 'boolean') {
     def = { ...base, type: 'boolean' };
-  } else if (options.type === 'select') {
-    def = { ...base, type: 'select', multi: options.multi, options: [] };
   } else {
-    def = { ...base, type: 'tree', multi: options.multi, nodes: {} };
+    def = { ...base, type: 'select', multi: options.multi, options: [] };
   }
   return { user: put(user, def), id: def.id };
 }

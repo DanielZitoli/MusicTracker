@@ -56,7 +56,7 @@ describe('migrate', () => {
   });
 
   test('rejects a library from a newer app version', () => {
-    expect(() => migrate({ ...emptyLibrary(), schemaVersion: 3 })).toThrow(/newer version/);
+    expect(() => migrate({ ...emptyLibrary(), schemaVersion: 99 })).toThrow(/newer version/);
   });
 
   test('adds Genre and Language to a version 1 library', () => {
@@ -64,9 +64,38 @@ describe('migrate', () => {
     old.schemaVersion = 1;
     old.user.properties = {};
     const library = migrate(old);
-    expect(library.schemaVersion).toBe(2);
+    expect(library.schemaVersion).toBe(3);
     expect(library.user.properties).toEqual(emptyLibrary().user.properties);
     expect(Object.keys(library.user.properties)).toEqual(['prop_genre', 'prop_language']);
+  });
+
+  test('turns a version 2 custom tree into a list, keeping its tags', () => {
+    const old = structuredClone(emptyLibrary()) as unknown as {
+      schemaVersion: number;
+      user: { properties: Record<string, unknown>; tags: object };
+    };
+    old.schemaVersion = 2;
+    old.user.properties.prop_scene = {
+      id: 'prop_scene',
+      name: 'Scene',
+      type: 'tree',
+      multi: true,
+      nodes: {
+        node_uk: { id: 'node_uk', label: 'UK', parentId: null },
+        node_ldn: { id: 'node_ldn', label: 'London', parentId: 'node_uk' },
+      },
+    };
+    old.user.tags = { 'spotify:track:abc': { prop_scene: ['node_ldn'] } };
+    const { user } = migrate(old);
+    expect(user.properties.prop_scene).toEqual({
+      id: 'prop_scene',
+      name: 'Scene',
+      type: 'select',
+      multi: true,
+      options: [{ id: 'node_uk', label: 'UK' }, { id: 'node_ldn', label: 'UK › London' }],
+    });
+    expect(user.properties.prop_genre?.type).toBe('tree');
+    expect(user.tags['spotify:track:abc']).toEqual({ prop_scene: ['node_ldn'] });
   });
 
   test('says where a damaged library is wrong', () => {

@@ -9,9 +9,11 @@ import { createProperty, type NewProperty } from '../../domain/properties';
 import type { PropertyDef, PropertyId } from '../../domain/types';
 import { useEditUser } from '../../store/useEditUser';
 
-export const TYPE_LABELS: Record<PropertyDef['type'], string> = {
+/** Trees are not offered: Genre is the only one. */
+type CreatableType = Exclude<PropertyDef['type'], 'tree'>;
+
+export const TYPE_LABELS: Record<CreatableType, string> = {
   select: 'List of choices',
-  tree: 'Tree of choices',
   number: 'Number',
   boolean: 'Yes / No',
 };
@@ -19,7 +21,7 @@ export const TYPE_LABELS: Record<PropertyDef['type'], string> = {
 export function NewPropertyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: PropertyId) => void }) {
   const edit = useEditUser();
   const [name, setName] = useState('');
-  const [type, setType] = useState<PropertyDef['type']>('select');
+  const [type, setType] = useState<CreatableType>('select');
   const [multi, setMulti] = useState(true);
   const [range, setRange] = useState({ min: '1', max: '5', step: '1' });
 
@@ -43,14 +45,14 @@ export function NewPropertyDialog({ onClose, onCreated }: { onClose: () => void;
   return (
     <FormDialog title="New property" confirmLabel="Create" onClose={onClose} onSubmit={submit}>
       <TextField autoFocus label="Name" value={name} onChange={(event) => setName(event.target.value)} />
-      <TextField select label="Type" value={type} onChange={(e) => setType(e.target.value as PropertyDef['type'])}>
+      <TextField select label="Type" value={type} onChange={(e) => setType(e.target.value as CreatableType)}>
         {Object.entries(TYPE_LABELS).map(([value, label]) => (
           <MenuItem key={value} value={value}>
             {label}
           </MenuItem>
         ))}
       </TextField>
-      {(type === 'select' || type === 'tree') && (
+      {type === 'select' && (
         <FormControlLabel
           label="A song can have several"
           control={<Checkbox checked={multi} onChange={(_event, checked) => setMulti(checked)} />}

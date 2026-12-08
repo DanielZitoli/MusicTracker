@@ -1,5 +1,6 @@
-import { builtInProperties } from './builtins';
+import { builtInProperties, GENRE_ID } from './builtins';
 import { librarySchema } from './schema';
+import { flattenTree, pathLabel, type Nodes } from './tree';
 import { SCHEMA_VERSION, type LibraryFile } from './types';
 
 type Step = (library: Record<string, unknown>) => Record<string, unknown>;
@@ -10,6 +11,19 @@ const steps: Record<number, Step> = {
   1: (library) => {
     const user = (library.user ?? {}) as { properties?: object };
     return { ...library, user: { ...user, properties: { ...builtInProperties(), ...user.properties } } };
+  },
+  // 3 makes Genre the only tree. Other trees become flat lists of paths; tags keep their IDs.
+  2: (library) => {
+    const user = (library.user ?? {}) as { properties?: Record<string, Record<string, unknown>> };
+    const properties = Object.fromEntries(
+      Object.entries(user.properties ?? {}).map(([id, def]) => {
+        if (id === GENRE_ID || def.type !== 'tree') return [id, def];
+        const { nodes, ...rest } = def as { nodes: Nodes };
+        const options = flattenTree(nodes).map(({ node }) => ({ id: node.id, label: pathLabel(nodes, node.id) }));
+        return [id, { ...rest, type: 'select', options }];
+      }),
+    );
+    return { ...library, user: { ...user, properties } };
   },
 };
 
