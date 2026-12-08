@@ -137,4 +137,30 @@ describe('SongTable', () => {
     expect(selected.length).toBeGreaterThan(0);
     expect(selected.length).toBeLessThan(20);
   });
+
+  test('shift-click ticks, or unticks, every row in between', () => {
+    const store = makeStore();
+    store.dispatch(catalogImported(catalog));
+    let selected: string[] = [];
+    render(
+      <Provider store={store}>
+        <SongTable
+          songIds={Object.keys(catalog.songs)}
+          viewKey="test"
+          defaultColumns={defaults}
+          selectable
+          onSelectionChange={(ids) => {
+            selected = ids;
+          }}
+        />
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    const boxes = () => screen.getAllByRole('checkbox', { name: /^Select (?!all)/ });
+    fireEvent.click(boxes()[1]!);
+    fireEvent.click(boxes()[5]!, { shiftKey: true });
+    expect(selected).toHaveLength(5);
+    fireEvent.click(boxes()[3]!, { shiftKey: true });
+    expect(selected).toHaveLength(2); // rows 3 to 5 are unticked again
+  });
 });

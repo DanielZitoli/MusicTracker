@@ -127,12 +127,8 @@ export function SongTable({
   );
   useEffect(() => onSelectionChange?.(selected), [selected, onSelectionChange]);
 
-  const toggle = (id: SongId, on: boolean) => {
-    const next = new Set(ticked);
-    if (on) next.add(id);
-    else next.delete(id);
-    setTicked(next);
-  };
+  /** The row ticked last: shift-click reaches from here. */
+  const lastClicked = useRef<SongId | null>(null);
   const columns = useMemo(() => allColumns(properties), [properties]);
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
@@ -155,6 +151,21 @@ export function SongTable({
 
   const rows = table.getRowModel().rows;
   const headers = table.getHeaderGroups()[0]?.headers ?? [];
+
+  /** With shift held, every row between the last one clicked and this one follows suit. */
+  const toggle = (id: SongId, on: boolean, range: boolean) => {
+    const order = rows.map((row) => row.original.id);
+    const from = range && lastClicked.current ? order.indexOf(lastClicked.current) : -1;
+    const to = order.indexOf(id);
+    const ids = from < 0 ? [id] : order.slice(Math.min(from, to), Math.max(from, to) + 1);
+    const next = new Set(ticked);
+    for (const each of ids) {
+      if (on) next.add(each);
+      else next.delete(each);
+    }
+    setTicked(next);
+    lastClicked.current = id;
+  };
   const visible = headers.flatMap((header) => infoByKey.get(header.column.id) ?? []);
 
   const scroller = useRef<HTMLDivElement>(null);
@@ -194,6 +205,7 @@ export function SongTable({
             onClick={() => {
               setSelecting(!selecting);
               setTicked(new Set());
+              lastClicked.current = null;
             }}
           >
             {selecting ? 'Done selecting' : 'Select'}
@@ -217,7 +229,7 @@ export function SongTable({
           <TableHead>
             <TableRow>
               {selecting && (
-                <TableCell padding="checkbox" sx={{ width: CHECKBOX_WIDTH, bgcolor: 'background.paper' }}>
+                <TableCell sx={{ width: CHECKBOX_WIDTH, px: 1, py: 0, bgcolor: 'background.paper' }}>
                   <Checkbox
                     checked={data.length > 0 && selected.length === data.length}
                     indeterminate={selected.length > 0 && selected.length < data.length}
@@ -252,7 +264,8 @@ export function SongTable({
               })}
             </TableRow>
           </TableHead>
-          <TableBody>
+          {/* Shift-click must pick rows, not highlight their text. */}
+          <TableBody sx={{ userSelect: selecting ? 'none' : 'auto' }}>
             {above > 0 && <tr aria-hidden style={{ height: above }} />}
             {items.map((item) => {
               const row = rows[item.index]!;
@@ -265,11 +278,13 @@ export function SongTable({
                   sx={{ height: ROW_HEIGHT }}
                 >
                   {selecting && (
-                    <TableCell padding="checkbox">
+                    <TableCell sx={{ px: 1, py: 0 }}>
                       <Checkbox
                         size="small"
                         checked={ticked.has(row.id)}
-                        onChange={(_event, on) => toggle(row.original.id, on)}
+                        onChange={(event, on) =>
+                          toggle(row.original.id, on, (event.nativeEvent as MouseEvent).shiftKey)
+                        }
                         slotProps={{ input: { 'aria-label': `Select ${row.original.song.title}` } }}
                       />
                     </TableCell>
