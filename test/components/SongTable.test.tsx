@@ -68,8 +68,9 @@ describe('SongTable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose columns' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Year' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Artist' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Energy earlier' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Energy earlier' }));
+    const handle = () => screen.getByRole('button', { name: 'Reorder Energy' });
+    fireEvent.keyDown(handle(), { key: 'ArrowUp' });
+    fireEvent.keyDown(handle(), { key: 'ArrowUp' });
     fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Year' }), { key: 'Escape' });
     expect(headers()).toEqual(['Energy', 'Title', 'Year']);
   });
