@@ -1,10 +1,17 @@
+import { builtInProperties } from './builtins';
 import { librarySchema } from './schema';
 import { SCHEMA_VERSION, type LibraryFile } from './types';
 
 type Step = (library: Record<string, unknown>) => Record<string, unknown>;
 
 /** steps[n] upgrades a version n library to n + 1. Add one whenever the shape changes. */
-const steps: Record<number, Step> = {};
+const steps: Record<number, Step> = {
+  // 2 adds the built-in Genre and Language properties.
+  1: (library) => {
+    const user = (library.user ?? {}) as { properties?: object };
+    return { ...library, user: { ...user, properties: { ...builtInProperties(), ...user.properties } } };
+  },
+};
 
 export class LibraryFormatError extends Error {}
 
@@ -12,7 +19,7 @@ export function emptyLibrary(): LibraryFile {
   return {
     schemaVersion: SCHEMA_VERSION,
     catalog: { songs: {}, artists: {}, sources: {} },
-    user: { properties: {}, tags: {}, moods: {}, similarityMeasures: {}, playlists: {} },
+    user: { properties: builtInProperties(), tags: {}, moods: {}, similarityMeasures: {}, playlists: {} },
   };
 }
 

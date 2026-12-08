@@ -56,7 +56,17 @@ describe('migrate', () => {
   });
 
   test('rejects a library from a newer app version', () => {
-    expect(() => migrate({ ...emptyLibrary(), schemaVersion: 2 })).toThrow(/newer version/);
+    expect(() => migrate({ ...emptyLibrary(), schemaVersion: 3 })).toThrow(/newer version/);
+  });
+
+  test('adds Genre and Language to a version 1 library', () => {
+    const old = structuredClone(emptyLibrary()) as unknown as { schemaVersion: number; user: { properties: object } };
+    old.schemaVersion = 1;
+    old.user.properties = {};
+    const library = migrate(old);
+    expect(library.schemaVersion).toBe(2);
+    expect(library.user.properties).toEqual(emptyLibrary().user.properties);
+    expect(Object.keys(library.user.properties)).toEqual(['prop_genre', 'prop_language']);
   });
 
   test('says where a damaged library is wrong', () => {

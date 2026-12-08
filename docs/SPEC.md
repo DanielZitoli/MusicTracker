@@ -163,7 +163,7 @@ type SourceId = string; type PropertyId = string; type OptionId = string; type N
 type MoodId = string; type MeasureId = string; type PlaylistId = string;
 
 interface LibraryFile {
-  schemaVersion: 1;
+  schemaVersion: 2;              // 2 added the built-in properties
   catalog: {
     songs:   Record<SongId, Song>;
     artists: Record<ArtistId, Artist>;

@@ -1,0 +1,46 @@
+import type { Option, PropertyDef, PropertyId, TreeNode } from './types';
+
+export const GENRE_ID = 'prop_genre';
+export const LANGUAGE_ID = 'prop_language';
+
+/** Genre and Language cannot be deleted, renamed or retyped. Their values can. */
+export const isBuiltIn = (id: PropertyId) => id === GENRE_ID || id === LANGUAGE_ID;
+
+const STARTER_GENRES: [string, string[]][] = [
+  ['Pop', ['Dance Pop', 'Indie Pop', 'Synth-pop']],
+  ['Rock', ['Alternative Rock', 'Indie Rock', 'Classic Rock', 'Punk', 'Metal']],
+  ['Hip Hop', ['Rap', 'Trap', 'Boom Bap']],
+  ['R&B', ['Soul', 'Contemporary R&B', 'Bedroom R&B']],
+  ['Electronic', ['House', 'Techno', 'Ambient', 'Drum and Bass']],
+  ['Latin', ['Reggaeton', 'Salsa', 'Bossa Nova', 'MPB']],
+  ['Jazz', ['Vocal Jazz', 'Bebop', 'Jazz Fusion']],
+  ['Classical', ['Baroque', 'Romantic', 'Modern Classical']],
+  ['Folk and Country', ['Folk', 'Singer-Songwriter', 'Country', 'Americana']],
+  ['Funk and Disco', ['Funk', 'Disco']],
+  ['Reggae and Afrobeats', ['Reggae', 'Dancehall', 'Afrobeats']],
+];
+
+const STARTER_LANGUAGES = [
+  'English', 'Spanish', 'Portuguese', 'French', 'Italian', 'German', 'Japanese',
+  'Korean', 'Mandarin', 'Cantonese', 'Hindi', 'Punjabi', 'Arabic', 'Instrumental',
+];
+
+// Starter IDs are fixed, so the same upgrade gives the same library everywhere.
+const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
+export function builtInProperties(): Record<PropertyId, PropertyDef> {
+  const nodes: Record<string, TreeNode> = {};
+  for (const [parent, children] of STARTER_GENRES) {
+    const parentId = `node_${slug(parent)}`;
+    nodes[parentId] = { id: parentId, label: parent, parentId: null };
+    for (const child of children) {
+      const id = `${parentId}__${slug(child)}`;
+      nodes[id] = { id, label: child, parentId };
+    }
+  }
+  const options: Option[] = STARTER_LANGUAGES.map((label) => ({ id: `opt_${slug(label)}`, label }));
+  return {
+    [GENRE_ID]: { id: GENRE_ID, name: 'Genre', type: 'tree', multi: true, nodes },
+    [LANGUAGE_ID]: { id: LANGUAGE_ID, name: 'Language', type: 'select', multi: true, options },
+  };
+}
