@@ -6,6 +6,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AnalyzePage } from '../features/analyze/AnalyzePage';
 import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
 import { PropertiesPage } from '../features/properties/PropertiesPage';
+import { PropertyPage } from '../features/properties/PropertyPage';
 import { SongBankPage } from '../features/songBank/SongBankPage';
 import { useAppSelector } from './store';
 import { theme } from './theme';
@@ -30,6 +31,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<SongBankPage />} />
               <Route path="/properties" element={<PropertiesPage />} />
+              <Route path="/properties/:propertyId" element={<PropertyPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />
               <Route path="/analyze" element={<AnalyzePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

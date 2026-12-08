@@ -1,12 +1,80 @@
+import AddIcon from '@mui/icons-material/AddRounded';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardActionArea from '@mui/material/CardActionArea';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useAppSelector } from '../../app/store';
+import { TreeEditor } from '../../components/TreeEditor';
+import { GENRE_ID } from '../../domain/builtins';
+import type { PropertyDef } from '../../domain/types';
+import { selectSongIds } from '../../store/selectors';
+import { NewPropertyDialog } from './NewPropertyDialog';
+import { describeProperty } from './describe';
 
 export function PropertiesPage() {
+  const properties = useAppSelector((state) => state.user.properties);
+  const tags = useAppSelector((state) => state.user.tags);
+  const songIds = useAppSelector(selectSongIds);
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+
+  const cards = Object.values(properties)
+    .filter((def) => def.id !== GENRE_ID)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const tagged = (def: PropertyDef) => songIds.filter((id) => tags[id]?.[def.id] !== undefined).length;
+
   return (
-    <>
-      <Typography variant="h1">Properties</Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }}>
-        Genres, moods and filters arrive in a later milestone.
-      </Typography>
-    </>
+    <Stack spacing={4}>
+      <section>
+        <Typography variant="h2">Moods</Typography>
+        <Typography color="text.secondary" sx={{ mt: 1 }}>
+          Moods arrive in a later milestone.
+        </Typography>
+      </section>
+
+      <section>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', mb: 1.5 }}>
+          <Typography variant="h2">Genres</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {properties[GENRE_ID] && `${tagged(properties[GENRE_ID]).toLocaleString()} songs tagged`}
+          </Typography>
+        </Box>
+        <Card sx={{ p: 3 }}>
+          <TreeEditor propertyId={GENRE_ID} />
+        </Card>
+      </section>
+
+      <section>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+          <Typography variant="h2">Filters</Typography>
+          <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+            New property
+          </Button>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 2 }}>
+          {cards.map((def) => (
+            <Card key={def.id}>
+              <CardActionArea component={Link} to={`/properties/${def.id}`} sx={{ p: 2.5, height: '100%' }}>
+                <Typography sx={{ fontWeight: 700 }}>{def.name}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {describeProperty(def)}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {tagged(def).toLocaleString()} songs tagged
+                </Typography>
+              </CardActionArea>
+            </Card>
+          ))}
+        </Box>
+      </section>
+
+      {adding && (
+        <NewPropertyDialog onClose={() => setAdding(false)} onCreated={(id) => void navigate(`/properties/${id}`)} />
+      )}
+    </Stack>
   );
 }
