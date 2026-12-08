@@ -199,7 +199,7 @@ function RangeFilter({ field, group, onChange }: FilterProps<FilterField & { kin
         />
       )}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
-        <Button size="small" onClick={() => onChange([])}>
+        <Button size="small" variant="text" onClick={() => onChange([])}>
           Remove
         </Button>
         <Button size="small" type="submit" variant="contained">

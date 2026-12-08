@@ -89,7 +89,9 @@ export function AccountMenu() {
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setRestoring(null)}>Cancel</Button>
+          <Button variant="text" onClick={() => setRestoring(null)}>
+            Cancel
+          </Button>
           <Button variant="contained" onClick={restore}>
             Replace library
           </Button>
@@ -102,7 +104,9 @@ export function AccountMenu() {
           <Typography>{error}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setError(null)}>Close</Button>
+          <Button variant="text" onClick={() => setError(null)}>
+            Close
+          </Button>
         </DialogActions>
       </Dialog>
     </>

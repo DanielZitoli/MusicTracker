@@ -38,7 +38,7 @@ export function ColumnChooser({ columns, view, onChange }: Props) {
 
   return (
     <>
-      <Button variant="outlined" onClick={(event) => setAnchor(event.currentTarget)}>
+      <Button onClick={(event) => setAnchor(event.currentTarget)}>
         Choose columns
       </Button>
       <Popover

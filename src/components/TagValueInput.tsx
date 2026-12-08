@@ -34,7 +34,9 @@ export function TagValueInput({ def, value, onChange, autoFocus }: Props) {
           <ToggleButton value={true}>Yes</ToggleButton>
           <ToggleButton value={false}>No</ToggleButton>
         </ToggleButtonGroup>
-        <Button onClick={() => onChange({ type: 'clear' })}>Clear</Button>
+        <Button variant="text" onClick={() => onChange({ type: 'clear' })}>
+          Clear
+        </Button>
       </Box>
     );
   }

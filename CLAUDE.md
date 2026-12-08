@@ -55,6 +55,7 @@ test/fixtures/   sample Exportify CSVs/zip, sample LLM output
   - large radii (`borderRadius` 20, pills at 999)
   - flat cards with a light border
   - no uppercase buttons
+  - buttons are outlined by default; filled only for the main action or a toggle that is on; text only for Cancel-like buttons and back links
   - generous whitespace
 - Put styling in the theme or `sx`. No ad-hoc CSS files and no hard-coded colours outside the theme.
 

@@ -56,7 +56,7 @@ function PropertyDetails({ def }: { def: Exclude<PropertyDef, { type: 'tree' }> 
   return (
     <Stack spacing={3}>
       <Box>
-        <Button component={Link} to="/properties" startIcon={<ArrowBackIcon />}>
+        <Button variant="text" component={Link} to="/properties" startIcon={<ArrowBackIcon />}>
           Properties
         </Button>
       </Box>

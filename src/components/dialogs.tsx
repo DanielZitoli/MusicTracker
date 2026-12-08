@@ -40,7 +40,9 @@ export function FormDialog({
           {error && <Alert severity="error">{error}</Alert>}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="text" onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit" variant="contained" disabled={disabled}>
             {confirmLabel}
           </Button>

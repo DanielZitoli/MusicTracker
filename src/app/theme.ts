@@ -19,8 +19,10 @@ export const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 600 },
   },
   components: {
+    // Buttons are outlined. Use "contained" for the main action or a toggle that is on,
+    // and "text" only for Cancel-like buttons and links back.
     MuiButton: {
-      defaultProps: { disableElevation: true },
+      defaultProps: { disableElevation: true, variant: 'outlined' },
       styleOverrides: { root: { borderRadius: 999, paddingInline: 20 } },
     },
     MuiChip: { styleOverrides: { root: { borderRadius: 999 } } },

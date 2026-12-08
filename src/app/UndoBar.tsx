@@ -37,7 +37,7 @@ export function UndoBar() {
       }}
       action={
         notice && (
-          <Button color="inherit" onClick={() => dispatch(notice.action === 'undo' ? undo() : redo())}>
+          <Button variant="text" color="inherit" onClick={() => dispatch(notice.action === 'undo' ? undo() : redo())}>
             {notice.action === 'undo' ? 'Undo' : 'Redo'}
           </Button>
         )

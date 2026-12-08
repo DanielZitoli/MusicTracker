@@ -51,7 +51,7 @@ export function PropertiesPage() {
       <section>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
           <Typography variant="h2">Filters</Typography>
-          <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+          <Button startIcon={<AddIcon />} onClick={() => setAdding(true)}>
             New property
           </Button>
         </Box>

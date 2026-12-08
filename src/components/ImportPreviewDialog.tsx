@@ -163,7 +163,9 @@ export function ImportPreviewDialog({ catalog, parsed, errors, onCancel, onConfi
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="text" onClick={onCancel}>
+          Cancel
+        </Button>
         <Button variant="contained" onClick={() => onConfirm(choices)}>
           Import
         </Button>
