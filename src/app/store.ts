@@ -1,10 +1,13 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 import { catalogReducer } from '../store/catalogSlice';
+import { historyReducer, withHistory } from '../store/undo';
 import { uiReducer } from '../store/uiSlice';
 import { userReducer } from '../store/userSlice';
 
-const reducer = combineReducers({ catalog: catalogReducer, user: userReducer, ui: uiReducer });
+const reducer = withHistory(
+  combineReducers({ catalog: catalogReducer, user: userReducer, ui: uiReducer, history: historyReducer }),
+);
 
 export const makeStore = () =>
   configureStore({
@@ -12,8 +15,8 @@ export const makeStore = () =>
     middleware: (getDefault) =>
       // The development checks walk the whole state; the catalog is too big for that.
       getDefault({
-        immutableCheck: { ignoredPaths: ['catalog'] },
-        serializableCheck: { ignoredPaths: ['catalog'], ignoredActionPaths: ['payload'] },
+        immutableCheck: { ignoredPaths: ['catalog', 'history'] },
+        serializableCheck: { ignoredPaths: ['catalog', 'history'], ignoredActionPaths: ['payload'] },
       }),
   });
 

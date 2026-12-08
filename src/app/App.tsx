@@ -10,6 +10,7 @@ import { SongBankPage } from '../features/songBank/SongBankPage';
 import { useAppSelector } from './store';
 import { theme } from './theme';
 import { TopBar } from './TopBar';
+import { UndoBar } from './UndoBar';
 
 export function App() {
   const { status, error } = useAppSelector((state) => state.ui);
@@ -35,6 +36,7 @@ export function App() {
             </Routes>
           )}
         </Box>
+        <UndoBar />
       </HashRouter>
     </ThemeProvider>
   );
