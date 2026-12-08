@@ -79,7 +79,19 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
     }
   }
 
-  const listed = (key: 'source' | 'artist', label: string, items: { id: string; name: string }[]) => {
+  // Every artist credited on a song counts, not just the first.
+  const songCounts = new Map<string, number>();
+  for (const song of Object.values(catalog.songs)) {
+    for (const id of new Set(song.artistIds)) songCounts.set(id, (songCounts.get(id) ?? 0) + 1);
+  }
+
+  /** Highest `rank` first, then by name. */
+  const listed = (
+    key: 'source' | 'artist',
+    label: string,
+    items: { id: string; name: string }[],
+    rank: (id: string) => number = () => 0,
+  ) => {
     const field: FieldRef = { kind: 'meta', key };
     main.push({
       label,
@@ -87,12 +99,12 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
       kind: 'choice',
       choices: items
         .map((item) => ({ id: item.id, label: item.name }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
+        .sort((a, b) => rank(b.id) - rank(a.id) || a.label.localeCompare(b.label)),
       toGroup: (picked) => anyOf(field, picked),
     });
   };
   listed('source', 'Source', Object.values(catalog.sources));
-  listed('artist', 'Artist', Object.values(catalog.artists));
+  listed('artist', 'Artist', Object.values(catalog.artists), (id) => songCounts.get(id) ?? 0);
 
   for (const key of SHOWN_FEATURES) {
     const field: FieldRef = { kind: 'feature', key };

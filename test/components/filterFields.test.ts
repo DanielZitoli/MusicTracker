@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { emptyLibrary } from '../../src/domain/migrate';
+import type { Catalog, Song } from '../../src/domain/types';
 import { filterFields, pickedIn, rangeGroup, rangeIn, summarize, UNTAGGED } from '../../src/features/songBank/filterFields';
 
 const library = emptyLibrary();
@@ -15,6 +16,22 @@ describe('filter fields', () => {
 
   test('keeps properties, source and artist on the bar', () => {
     expect(main.map((f) => f.label)).toEqual(['Genre', 'Language', 'Source', 'Artist']);
+  });
+
+  test('lists artists by how many songs they are on, featured or not, then by name', () => {
+    const song = (id: string, artistIds: string[]) => ({ id, artistIds }) as Song;
+    const catalog: Catalog = {
+      sources: {},
+      artists: Object.fromEntries(['Zed', 'Cleo', 'Abe', 'Bo'].map((name) => [name, { id: name, name }])),
+      songs: {
+        1: song('1', ['Abe', 'Zed']),
+        2: song('2', ['Bo', 'Zed']),
+        3: song('3', ['Cleo']),
+      },
+    };
+    const artist = filterFields(catalog, library.user).main.find((f) => f.label === 'Artist')!;
+    if (artist.kind !== 'choice') throw new Error('expected choices');
+    expect(artist.choices.map((c) => c.label)).toEqual(['Zed', 'Abe', 'Bo', 'Cleo']);
   });
 
   test('turns picks into one group and back', () => {

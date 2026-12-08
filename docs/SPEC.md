@@ -90,7 +90,7 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
   - **Import Tags**: LLM output.
   - **Export Playlists**: TuneMyMusic CSV.
 - "Song Bank" section containing the full-library `<SongTable>`:
-  - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist. Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range.
+  - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist (artists ordered by how many songs credit them, featured or not). Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range.
   - Filters are unsaved `Condition`s run by the same engine as smart playlists.
   - **Search** over title, artist and album.
   - "Select" toggle for row selection, then actions on the selection: bulk tag, include in playlist X, exclude from playlist X (more later). "Select all" means every row matching the filters, not only those on screen.
