@@ -1,6 +1,6 @@
 // What the filter bar offers, and how its picks turn into conditions.
 import { isBuiltIn } from '../../domain/builtins';
-import { FEATURE_KEYS, FEATURES } from '../../domain/features';
+import { FEATURES, SHOWN_FEATURES } from '../../domain/features';
 import { valueChoices } from '../../domain/tags';
 import type { Catalog, Condition, FieldRef, UserData } from '../../domain/types';
 
@@ -25,7 +25,6 @@ const CATEGORIES: Record<string, Choice[]> = {
     { id: '1', label: 'Major' },
     { id: '0', label: 'Minor' },
   ],
-  timeSignature: [3, 4, 5, 6, 7].map((beats) => ({ id: String(beats), label: `${beats}/4` })),
 };
 
 function anyOf(field: FieldRef, values: (string | number)[], untagged = false): Condition[] {
@@ -95,7 +94,7 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
   listed('source', 'Source', Object.values(catalog.sources));
   listed('artist', 'Artist', Object.values(catalog.artists));
 
-  for (const key of FEATURE_KEYS) {
+  for (const key of SHOWN_FEATURES) {
     const field: FieldRef = { kind: 'feature', key };
     const base = { label: FEATURES[key].label, field };
     const choices = CATEGORIES[key];

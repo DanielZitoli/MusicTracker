@@ -7,6 +7,12 @@ const { main, extra } = filterFields(library.catalog, library.user);
 const field = (label: string) => [...main, ...extra].find((candidate) => candidate.label === label)!;
 
 describe('filter fields', () => {
+  test('offers only the audio features worth filtering on', () => {
+    expect(extra.map((f) => f.label)).toEqual([
+      'Energy', 'Valence', 'Danceability', 'Tempo', 'Key', 'Mode', 'Year', 'Duration (minutes)',
+    ]);
+  });
+
   test('keeps properties, source and artist on the bar', () => {
     expect(main.map((f) => f.label)).toEqual(['Genre', 'Language', 'Source', 'Artist']);
   });

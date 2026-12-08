@@ -29,6 +29,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 **Exportify CSV columns** (reference sample: `test/fixtures/Liked_Songs.csv`)
 - **Read:** Track URI, ISRC, Track Name, Album Name, Artist Name(s), Release Date, Duration (ms), Added At.
 - **Read (audio features):** Danceability, Energy, Key, Loudness, Mode, Speechiness, Acousticness, Instrumentalness, Liveness, Valence, Tempo, Time Signature.
+- **Shown** as table columns and filters: only Energy, Valence, Danceability, Tempo, Key and Mode. The others are imported and kept but not offered. Whether moods and similarity measures should offer them is to be decided at milestone 4.
 - **Ignored:** Popularity, Explicit, Added By, Genres, Record Label and anything else.
 - There are no Artist URI or Album URI columns.
 - Multiple artists are joined with `;` (names may contain commas, e.g. "Tyler, The Creator").

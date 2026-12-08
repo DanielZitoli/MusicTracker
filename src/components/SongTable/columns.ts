@@ -1,4 +1,4 @@
-import { FEATURE_KEYS, FEATURES } from '../../domain/features';
+import { FEATURES, SHOWN_FEATURES } from '../../domain/features';
 import { pathLabel } from '../../domain/tree';
 import type { Artist, ArtistId, FeatureKey, PropertyDef, PropertyId, Song, SongId, TagValue } from '../../domain/types';
 import type { TableViewState } from '../../sync/deviceSettings';
@@ -32,10 +32,8 @@ const PITCHES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', '
 
 const FEATURE_FORMATS: Partial<Record<FeatureKey, (value: number) => string>> = {
   tempo: (bpm) => String(Math.round(bpm)),
-  loudness: (db) => `${db.toFixed(1)} dB`,
   key: (key) => PITCHES[key] ?? '–',
   mode: (mode) => (mode === 1 ? 'Major' : 'Minor'),
-  timeSignature: (beats) => `${beats}/4`,
 };
 
 function duration(ms: number) {
@@ -69,12 +67,12 @@ export const SONG_COLUMNS: SongColumn[] = [
     value: (row) => row.song.durationMs,
     format: (value) => duration(Number(value)),
   },
-  ...FEATURE_KEYS.map((feature): SongColumn => {
+  ...SHOWN_FEATURES.map((feature): SongColumn => {
     const format = FEATURE_FORMATS[feature];
     return {
       key: feature,
       label: FEATURES[feature].label,
-      width: feature === 'instrumentalness' || feature === 'timeSignature' ? 170 : 140,
+      width: 140,
       numeric: true,
       bar: FEATURES[feature].kind === 'unit',
       value: (row) => row.song.features?.[feature],

@@ -23,6 +23,9 @@ export const FEATURES: Record<FeatureKey, FeatureInfo> = {
 
 export const FEATURE_KEYS = Object.keys(FEATURES) as FeatureKey[];
 
+/** The ones offered as table columns and filters. The rest are still imported and kept. */
+export const SHOWN_FEATURES: readonly FeatureKey[] = ['energy', 'valence', 'danceability', 'tempo', 'key', 'mode'];
+
 /** Only features with two meaningful extremes. */
 export const MOOD_FEATURES: readonly MoodFeature[] = [
   'energy',
