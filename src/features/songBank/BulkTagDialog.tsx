@@ -26,7 +26,7 @@ export function BulkTagDialog({ songIds, onClose }: { songIds: SongId[]; onClose
   const properties = useAppSelector((state) => state.user.properties);
   const tags = useAppSelector((state) => state.user.tags);
   const [propertyId, setPropertyId] = useState(GENRE_ID);
-  const [mode, setMode] = useState<Mode>('add');
+  const [mode, setMode] = useState<Mode>(() => modesFor(properties[GENRE_ID]!)[0]!);
   const [value, setValue] = useState<TagValue | undefined>(undefined);
   const def = properties[propertyId];
   if (!def) return null;
