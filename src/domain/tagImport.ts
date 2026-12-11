@@ -129,3 +129,45 @@ export function readReply(table: ReplyTable, catalog: Catalog, user: UserData): 
   }));
   return reply;
 }
+
+/** "Fill blanks only" sets a property only on songs that have no value for it. */
+export type MergeMode = 'fill' | 'overwrite';
+
+export interface TagPlan {
+  user: UserData;
+  songsChanged: number;
+  /** How many songs get a new value for each property. */
+  perProperty: Record<PropertyId, number>;
+}
+
+const sameTag = (a: TagValue | undefined, b: TagValue | undefined) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * What applying the reply would do. Blank cells never erase a tag, because the reply holds no entry for them.
+ * Returns `user` itself when nothing changes.
+ */
+export function planTagImport(reply: Reply, user: UserData, mode: MergeMode, include: PropertyId[]): TagPlan {
+  const wanted = new Set(include);
+  const tags = { ...user.tags };
+  const perProperty: Record<PropertyId, number> = {};
+  let songsChanged = 0;
+
+  for (const [songId, values] of Object.entries(reply.songs)) {
+    let song = tags[songId];
+    let changed = false;
+    for (const [propertyId, value] of Object.entries(values)) {
+      if (!wanted.has(propertyId) || !(propertyId in user.properties)) continue;
+      const current = song?.[propertyId];
+      if (mode === 'fill' && current !== undefined) continue;
+      if (sameTag(current, value)) continue;
+      song = { ...song, [propertyId]: value };
+      changed = true;
+      perProperty[propertyId] = (perProperty[propertyId] ?? 0) + 1;
+    }
+    if (changed && song) {
+      tags[songId] = song;
+      songsChanged += 1;
+    }
+  }
+  return songsChanged > 0 ? { user: { ...user, tags }, songsChanged, perProperty } : { user, songsChanged: 0, perProperty };
+}

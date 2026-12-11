@@ -3,10 +3,11 @@ import { describe, expect, test } from 'vitest';
 import { GENRE_ID, LANGUAGE_ID } from '../../src/domain/builtins';
 import { mergeImport } from '../../src/domain/importMerge';
 import { emptyLibrary } from '../../src/domain/migrate';
-import { readReply } from '../../src/domain/tagImport';
+import { defaultRoles, songsFor, tagTable } from '../../src/domain/tagExport';
+import { planTagImport, readReply } from '../../src/domain/tagImport';
 import type { Catalog, PropertyId, UserData } from '../../src/domain/types';
 import { parseExportifyCsv } from '../../src/io/exportify';
-import { readTagCsv } from '../../src/io/tagCsv';
+import { readTagCsv, tagCsvText } from '../../src/io/tagCsv';
 
 const exportify = readFileSync('test/fixtures/Liked_Songs.csv', 'utf8');
 const messy = readFileSync('test/fixtures/tag_reply_messy.csv', 'utf8');
@@ -129,5 +130,94 @@ describe('readReply matching', () => {
     );
     expect(reply.songs[ETE]).toBeUndefined();
     expect(reply.unknown).toEqual([{ propertyId: GENRE_ID, value: 'Rock > Nope', songs: 1 }]);
+  });
+});
+
+describe('planTagImport', () => {
+  const ALL = [GENRE_ID, LANGUAGE_ID, 'seen', 'rating', 'era'];
+  const setup = () => {
+    const data = user();
+    data.tags = {
+      // Already has a genre and a "seen" answer of false, which still counts as tagged.
+      [DONT_WAKE]: { [GENRE_ID]: [node(data, 'Metal')], seen: false },
+      [CANCAO]: { [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'French')] },
+    };
+    return { data, reply: readReply(readTagCsv(messy), catalog, data) };
+  };
+
+  test('fill blanks only leaves every existing tag alone', () => {
+    const { data, reply } = setup();
+    const plan = planTagImport(reply, data, 'fill', ALL);
+    expect(plan.user.tags[DONT_WAKE]).toEqual({
+      [GENRE_ID]: [node(data, 'Metal')],
+      seen: false,
+      [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'English')],
+      rating: 5,
+      era: ['old'],
+    });
+    expect(plan.user.tags[CANCAO]).toEqual({
+      [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'French')],
+      [GENRE_ID]: [node(data, 'Bossa Nova')],
+    });
+  });
+
+  test('counts the songs it changes, and how many per property', () => {
+    const { data, reply } = setup();
+    const plan = planTagImport(reply, data, 'fill', ALL);
+    expect(plan.songsChanged).toBe(4);
+    expect(plan.perProperty).toEqual({ [GENRE_ID]: 3, [LANGUAGE_ID]: 2, rating: 1, era: 1 });
+  });
+
+  test('overwrite replaces what is there, but only where the file has a value', () => {
+    const { data, reply } = setup();
+    const plan = planTagImport(reply, data, 'overwrite', ALL);
+    expect(plan.user.tags[DONT_WAKE]).toEqual({
+      [GENRE_ID]: [node(data, 'Punk')],
+      seen: true,
+      [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'English')],
+      rating: 5,
+      era: ['old'],
+    });
+    // The file says nothing about Cancao's seen or era, so nothing there is touched or erased.
+    expect(plan.user.tags[CANCAO]).toEqual({
+      [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'Portuguese')],
+      [GENRE_ID]: [node(data, 'Bossa Nova')],
+    });
+  });
+
+  test('takes nothing from a property that is not included', () => {
+    const { data, reply } = setup();
+    const plan = planTagImport(reply, data, 'overwrite', [LANGUAGE_ID]);
+    expect(Object.keys(plan.perProperty)).toEqual([LANGUAGE_ID]);
+    expect(plan.user.tags[INK]).toBeUndefined();
+    expect(plan.user.tags[DONT_WAKE]![GENRE_ID]).toEqual([node(data, 'Metal')]);
+  });
+
+  test('returns the same user data when nothing changes', () => {
+    const { data, reply } = setup();
+    const once = planTagImport(reply, data, 'overwrite', ALL);
+    const again = planTagImport(reply, once.user, 'overwrite', ALL);
+    expect(again.user).toBe(once.user);
+    expect(again.songsChanged).toBe(0);
+    expect(planTagImport(reply, data, 'overwrite', []).user).toBe(data);
+  });
+
+  test('importing an export of the same songs changes nothing, in either mode', () => {
+    const data = user();
+    data.tags = {
+      [DONT_WAKE]: { [GENRE_ID]: [node(data, 'Punk'), node(data, 'Pop')], seen: false, rating: 3, era: ['new'] },
+      [CANCAO]: { [LANGUAGE_ID]: [optionId(data, LANGUAGE_ID, 'Portuguese'), optionId(data, LANGUAGE_ID, 'French')] },
+    };
+    const roles = Object.fromEntries(Object.keys(data.properties).map((id) => [id, 'fill' as const]));
+    const songIds = songsFor(catalog, data, { kind: 'all' });
+    const csv = tagCsvText(tagTable(catalog, data, songIds, { ...defaultRoles(data), ...roles }));
+    const reply = readReply(readTagCsv(csv), catalog, data);
+    expect(reply.unmatched).toEqual([]);
+    expect(reply.unknown).toEqual([]);
+    expect(reply.unreadable).toEqual([]);
+    for (const mode of ['fill', 'overwrite'] as const) {
+      const plan = planTagImport(reply, data, mode, Object.keys(data.properties));
+      expect(plan.user).toBe(data);
+    }
   });
 });
