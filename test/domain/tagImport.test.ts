@@ -221,3 +221,28 @@ describe('planTagImport', () => {
     }
   });
 });
+
+describe('a large library', () => {
+  test('exports, reads and merges 5,000 songs without noticeable delay', () => {
+    const data = user();
+    const big: Catalog = { songs: {}, artists: {}, sources: {} };
+    const sample = catalog.songs[DONT_WAKE]!;
+    for (let i = 0; i < 5000; i++) {
+      const id = `spotify:track:big${i}`;
+      big.songs[id] = { ...sample, id, title: `Song ${i}`, artistIds: [`artist:a${i % 300}`] };
+      big.artists[`artist:a${i % 300}`] = { id: `artist:a${i % 300}`, name: `Artist ${i % 300}` };
+      if (i % 2 === 0) data.tags[id] = { [GENRE_ID]: [node(data, 'Punk')] };
+    }
+    const roles = Object.fromEntries(Object.keys(data.properties).map((id) => [id, 'fill' as const]));
+
+    const started = performance.now();
+    const csv = tagCsvText(tagTable(big, data, songsFor(big, data, { kind: 'all' }), roles));
+    const reply = readReply(readTagCsv(csv), big, data);
+    const plan = planTagImport(reply, data, 'overwrite', Object.keys(data.properties));
+    const seconds = (performance.now() - started) / 1000;
+
+    expect(reply.unmatched).toEqual([]);
+    expect(plan.user).toBe(data);
+    expect(seconds).toBeLessThan(3);
+  });
+});
