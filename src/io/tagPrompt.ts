@@ -51,7 +51,6 @@ export function buildTagPrompt(user: UserData, roles: Record<PropertyId, ColumnR
     'How to fill them in',
     '- Use your own knowledge of each song and artist. The numbers are only hints.',
     '- Only fill a cell when you are fairly sure. If no value fits, leave the cell blank.',
-    '- Some cells already have a value. They are mine: keep them as they are.',
     '- Use only the values listed below, spelled exactly as shown. Do not invent new ones.',
     '',
     'Allowed values',

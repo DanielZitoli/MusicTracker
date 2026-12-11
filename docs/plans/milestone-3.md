@@ -18,8 +18,8 @@ The design is settled in `docs/SPEC.md` §3 (Song Bank), §6.2 (export) and §6.
 | 2 | **Prompt builder** (tests first): the generated text for a given choice of columns and options | Unit tests check what each option adds or removes |
 | 3 | **Export Tags modal:** song choice, a three-way choice per property, the two prompt options, Download CSV and Copy prompt. The Export Tags card opens it, and the Song Bank passes in its selection | Download a CSV and read it; copy the prompt and read it |
 | 4 | **Reading a reply** (tests first): headers by name, matching rows to songs, turning labels and paths into IDs, setting aside what cannot be used | Unit tests with messy sample replies in `test/fixtures/` |
-| 5 | **Merge rules** (tests first): fill blanks or overwrite, skipping unticked properties, the counts for the summary, one change to `user` | Unit tests, including an export followed by an import of the same file that changes nothing |
-| 6 | **Import Tags modal:** choose or drop a file, summary with merge mode and a checkbox per property, Apply. The Import Tags card opens it | Apply, reload, still tagged; one Undo reverts it all |
+| 5 | **Merge rules** (tests first): a choice per property (skip, fill blanks or overwrite), the counts for the summary, one change to `user` | Unit tests, including an export followed by an import of the same file that changes nothing |
+| 6 | **Import Tags modal:** choose or drop a file, summary with a skip / fill blanks / overwrite choice per property, Apply. The Import Tags card opens it | Apply, reload, still tagged; one Undo reverts it all |
 | 7 | **Help modal:** the (?) beside "Import / Export", with the three sections from the spec | Reads clearly; scrolls |
 | 8 | **Trial with a real assistant:** you run a file of your own songs through your assistant, and I adjust the prompt wording to what comes back | The reply imports without hand editing |
 | 9 | **Final check:** typecheck, lint, tests, walk-through with 5,000 songs | The "done when" line above |

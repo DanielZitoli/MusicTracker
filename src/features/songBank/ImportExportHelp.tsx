@@ -67,8 +67,8 @@ export function ImportExportHelp() {
                 <li>The prompt asks the assistant for a new CSV file. Download it.</li>
                 <li>Open Import Tags and choose that file.</li>
                 <li>
-                  Check the summary. Untick a property to leave its tags out, and choose whether to fill blanks only
-                  or overwrite tags you already have.
+                  Check the summary. For each property, choose to skip it, fill blanks only (keeps tags you already
+                  have) or overwrite your tags with the file's.
                 </li>
                 <li>Press Apply. Undo reverses the whole import in one step.</li>
               </Steps>

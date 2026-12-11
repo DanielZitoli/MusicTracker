@@ -451,7 +451,7 @@ Songs (choose one):
 Columns: each property has a three-way choice.
 - **Not included**: no column in the CSV.
 - **Reference only**: a column with the existing tags, as context for the LLM (e.g. Genre helping it choose Language). The prompt tells it to leave that column unchanged.
-- **Fill in**: a column with the existing tags, which the prompt asks the LLM to fill (blank cells are the ones to fill).
+- **Fill in**: a column with the existing tags, which the prompt asks the LLM to fill. The prompt does not tell it to keep existing values: the user decides what to keep at import.
 
 Genre, Language and the user's own list and yes/no properties start on Fill in; number properties start on Not included, since an LLM cannot know, say, a personal rating. The fixed song columns below are always included as reference.
 - `song_id, title, artist, album, year`
@@ -481,9 +481,9 @@ Prompt: the modal also generates a prompt to copy. The user downloads the CSV, u
 - **Import Tags** is a modal opened from the Song Bank card. It takes a CSV file only (dropped or chosen), with no paste box.
 - Match by `song_id`, falling back to normalized title + first artist. Report unmatched rows.
 - Resolve labels and paths to IDs (§4 ID policy). A tree value without a path resolves only if exactly one node has that name; otherwise it is unknown. A name renamed since export is also unknown. **Unknown values** are skipped, never created or mapped. The preview lists each one with the number of songs it affects; the user can add it to their list and import again.
-- **Merge mode:** "fill blanks only" (default) or "overwrite", chosen in the preview, which updates its counts when the choice changes.
+- **Choice per property:** each property column in the file is set to **Skip** (its tags are not taken), **Fill blanks** (default; set only on songs with no value for it) or **Overwrite** (replace what is there). The LLM is not told to keep existing values, so this is where the user decides, column by column. The counts update when a choice changes.
 - **Blank cells never erase existing tags.**
-- The preview is a summary only, with no list of individual songs: a headline ("312 songs will change"), a line per property found in the file with its count and a checkbox (all ticked; unticking one means its tags are not taken from the file, and the counts update), and, only when there are any, the problems (unmatched rows, skipped unknown values with song counts, ignored columns, unreadable cells such as text in a number column). It also holds the merge mode choice and the Apply button. After applying, the modal closes and the usual undo snackbar appears.
+- The preview is a summary only, with no list of individual songs: a headline ("312 songs will change"), a line per property found in the file with its count and its Skip / Fill blanks / Overwrite choice, and, only when there are any, the problems (unmatched rows, skipped unknown values with song counts, ignored columns, unreadable cells such as text in a number column). It also holds the Apply button. After applying, the modal closes and the usual undo snackbar appears.
 - Show a summary preview before applying, e.g. "312 songs change · 41 unknown values skipped · 3 unmatched rows".
 - Applying it is one undo step.
 

@@ -1,19 +1,17 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/store';
-import { planTagImport, readReply, type MergeMode, type Reply } from '../../domain/tagImport';
+import { planTagImport, readReply, type ImportChoice, type Reply } from '../../domain/tagImport';
 import type { PropertyId } from '../../domain/types';
 import { readTagCsv } from '../../io/tagCsv';
 import { selectCatalog } from '../../store/selectors';
@@ -23,6 +21,8 @@ const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ===
 /** Long lists of problems show this many. */
 const SHOWN = 6;
 
+const CHOICE_LABELS: Record<ImportChoice, string> = { skip: 'Skip', fill: 'Fill blanks', overwrite: 'Overwrite' };
+
 /** Take the tags from the CSV an AI assistant sent back. */
 export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
   const catalog = useAppSelector(selectCatalog);
@@ -31,8 +31,8 @@ export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ filename: string; reply: Reply } | null>(null);
-  const [mode, setMode] = useState<MergeMode>('fill');
-  const [off, setOff] = useState<PropertyId[]>([]);
+  // One choice per property column. Fill blanks is the safe start: nothing already tagged is changed.
+  const [choices, setChoices] = useState<Record<PropertyId, ImportChoice>>({});
 
   const read = async (file: File | undefined) => {
     if (!file) return;
@@ -42,7 +42,7 @@ export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
         throw new Error('None of the columns match your properties. The file must keep the column names from the export.');
       }
       setLoaded({ filename: file.name, reply });
-      setOff([]);
+      setChoices(Object.fromEntries(reply.columns.map((column) => [column.propertyId, 'fill' as const])));
       setError(null);
     } catch (problem) {
       setError((problem as Error).message);
@@ -50,23 +50,19 @@ export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
   };
 
   const reply = loaded?.reply;
-  const include = reply ? reply.columns.map((column) => column.propertyId).filter((id) => !off.includes(id)) : [];
-  const plan = useMemo(
-    () => (reply ? planTagImport(reply, user, mode, reply.columns.map((c) => c.propertyId).filter((id) => !off.includes(id))) : null),
-    [reply, user, mode, off],
-  );
+  const plan = useMemo(() => (reply ? planTagImport(reply, user, choices) : null), [reply, user, choices]);
 
   const apply = () => {
     if (!reply || !plan) return;
     const problem = edit(`Imported tags for ${count(plan.songsChanged, 'song')}`, (current) =>
-      planTagImport(reply, current, mode, include).user,
+      planTagImport(reply, current, choices).user,
     );
     if (problem) setError(problem);
     else onClose();
   };
 
   const name = (id: PropertyId) => user.properties[id]?.name ?? id;
-  const problems = reply ? listProblems(reply, include, name) : [];
+  const problems = reply ? listProblems(reply, choices, name) : [];
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" scroll="paper">
@@ -115,37 +111,38 @@ export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
 
               <Box>
                 <Typography sx={{ fontWeight: 700 }}>Properties</Typography>
-                {reply.columns.map(({ propertyId }) => (
-                  <Box key={propertyId} sx={{ display: 'flex', alignItems: 'center' }}>
-                    <FormControlLabel
-                      sx={{ flex: 1, mr: 0 }}
-                      label={name(propertyId)}
-                      control={
-                        <Checkbox
-                          size="small"
-                          checked={!off.includes(propertyId)}
-                          onChange={(_event, on) =>
-                            setOff((current) => (on ? current.filter((id) => id !== propertyId) : [...current, propertyId]))
-                          }
-                        />
-                      }
-                    />
-                    <Typography color="text.secondary">
-                      {off.includes(propertyId) ? 'not taken' : count(plan.perProperty[propertyId] ?? 0, 'song')}
-                    </Typography>
-                  </Box>
-                ))}
-              </Box>
-
-              <Box>
-                <Typography sx={{ fontWeight: 700 }}>If a song already has tags</Typography>
-                <RadioGroup value={mode} onChange={(event) => setMode(event.target.value as MergeMode)}>
-                  <FormControlLabel value="fill" control={<Radio size="small" />} label="Fill blanks only (keep what is there)" />
-                  <FormControlLabel value="overwrite" control={<Radio size="small" />} label="Overwrite with the file's tags" />
-                </RadioGroup>
-                <Typography variant="body2" color="text.secondary">
-                  Blank cells in the file never remove a tag.
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Fill blanks keeps tags you already have. Overwrite replaces them with the file's. Blank cells in the
+                  file never remove a tag.
                 </Typography>
+                <Stack spacing={1}>
+                  {reply.columns.map(({ propertyId }) => {
+                    const choice = choices[propertyId] ?? 'skip';
+                    return (
+                      <Box key={propertyId} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                        <Typography sx={{ flex: 1, minWidth: 100 }}>{name(propertyId)}</Typography>
+                        <Typography color="text.secondary" sx={{ minWidth: 70, textAlign: 'right' }}>
+                          {choice === 'skip' ? 'not taken' : count(plan.perProperty[propertyId] ?? 0, 'song')}
+                        </Typography>
+                        <ToggleButtonGroup
+                          exclusive
+                          size="small"
+                          aria-label={`${name(propertyId)} import`}
+                          value={choice}
+                          onChange={(_event, next: ImportChoice | null) =>
+                            next && setChoices({ ...choices, [propertyId]: next })
+                          }
+                        >
+                          {(Object.keys(CHOICE_LABELS) as ImportChoice[]).map((option) => (
+                            <ToggleButton key={option} value={option}>
+                              {CHOICE_LABELS[option]}
+                            </ToggleButton>
+                          ))}
+                        </ToggleButtonGroup>
+                      </Box>
+                    );
+                  })}
+                </Stack>
               </Box>
 
               {problems.length > 0 && (
@@ -178,8 +175,12 @@ export function ImportTagsDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** What the file had that was set aside, for the properties that are being taken. */
-function listProblems(reply: Reply, include: PropertyId[], name: (id: PropertyId) => string): string[] {
-  const taken = new Set(include);
+function listProblems(
+  reply: Reply,
+  choices: Record<PropertyId, ImportChoice>,
+  name: (id: PropertyId) => string,
+): string[] {
+  const taken = new Set(Object.keys(choices).filter((id) => choices[id] !== 'skip'));
   const more = (items: string[]) =>
     items.length > SHOWN ? [...items.slice(0, SHOWN), `and ${items.length - SHOWN} more`] : items;
 

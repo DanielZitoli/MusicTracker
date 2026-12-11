@@ -4,7 +4,7 @@ import { GENRE_ID, LANGUAGE_ID } from '../../src/domain/builtins';
 import { mergeImport } from '../../src/domain/importMerge';
 import { emptyLibrary } from '../../src/domain/migrate';
 import { defaultRoles, songsFor, tagTable } from '../../src/domain/tagExport';
-import { planTagImport, readReply } from '../../src/domain/tagImport';
+import { planTagImport, readReply, type ImportChoice } from '../../src/domain/tagImport';
 import type { Catalog, PropertyId, UserData } from '../../src/domain/types';
 import { parseExportifyCsv } from '../../src/io/exportify';
 import { readTagCsv, tagCsvText } from '../../src/io/tagCsv';
@@ -133,8 +133,11 @@ describe('readReply matching', () => {
   });
 });
 
+/** The same choice for every property. */
+const every = (choice: ImportChoice, ids: string[]) => Object.fromEntries(ids.map((id) => [id, choice]));
+
 describe('planTagImport', () => {
-  const ALL = [GENRE_ID, LANGUAGE_ID, 'seen', 'rating', 'era'];
+  const IDS = [GENRE_ID, LANGUAGE_ID, 'seen', 'rating', 'era'];
   const setup = () => {
     const data = user();
     data.tags = {
@@ -147,7 +150,7 @@ describe('planTagImport', () => {
 
   test('fill blanks only leaves every existing tag alone', () => {
     const { data, reply } = setup();
-    const plan = planTagImport(reply, data, 'fill', ALL);
+    const plan = planTagImport(reply, data, every('fill', IDS));
     expect(plan.user.tags[DONT_WAKE]).toEqual({
       [GENRE_ID]: [node(data, 'Metal')],
       seen: false,
@@ -163,14 +166,14 @@ describe('planTagImport', () => {
 
   test('counts the songs it changes, and how many per property', () => {
     const { data, reply } = setup();
-    const plan = planTagImport(reply, data, 'fill', ALL);
+    const plan = planTagImport(reply, data, every('fill', IDS));
     expect(plan.songsChanged).toBe(4);
     expect(plan.perProperty).toEqual({ [GENRE_ID]: 3, [LANGUAGE_ID]: 2, rating: 1, era: 1 });
   });
 
   test('overwrite replaces what is there, but only where the file has a value', () => {
     const { data, reply } = setup();
-    const plan = planTagImport(reply, data, 'overwrite', ALL);
+    const plan = planTagImport(reply, data, every('overwrite', IDS));
     expect(plan.user.tags[DONT_WAKE]).toEqual({
       [GENRE_ID]: [node(data, 'Punk')],
       seen: true,
@@ -187,19 +190,29 @@ describe('planTagImport', () => {
 
   test('takes nothing from a property that is not included', () => {
     const { data, reply } = setup();
-    const plan = planTagImport(reply, data, 'overwrite', [LANGUAGE_ID]);
+    const plan = planTagImport(reply, data, { ...every('skip', IDS), [LANGUAGE_ID]: 'overwrite' });
     expect(Object.keys(plan.perProperty)).toEqual([LANGUAGE_ID]);
     expect(plan.user.tags[INK]).toBeUndefined();
     expect(plan.user.tags[DONT_WAKE]![GENRE_ID]).toEqual([node(data, 'Metal')]);
   });
 
+  test('each property has its own choice', () => {
+    const { data, reply } = setup();
+    const plan = planTagImport(reply, data, { ...every('fill', IDS), [GENRE_ID]: 'overwrite', [LANGUAGE_ID]: 'skip' });
+    // Genre is replaced, Language is not taken at all, "seen" keeps its existing false.
+    expect(plan.user.tags[DONT_WAKE]![GENRE_ID]).toEqual([node(data, 'Punk')]);
+    expect(plan.user.tags[DONT_WAKE]![LANGUAGE_ID]).toBeUndefined();
+    expect(plan.user.tags[DONT_WAKE]!.seen).toBe(false);
+    expect(plan.perProperty[LANGUAGE_ID]).toBeUndefined();
+  });
+
   test('returns the same user data when nothing changes', () => {
     const { data, reply } = setup();
-    const once = planTagImport(reply, data, 'overwrite', ALL);
-    const again = planTagImport(reply, once.user, 'overwrite', ALL);
+    const once = planTagImport(reply, data, every('overwrite', IDS));
+    const again = planTagImport(reply, once.user, every('overwrite', IDS));
     expect(again.user).toBe(once.user);
     expect(again.songsChanged).toBe(0);
-    expect(planTagImport(reply, data, 'overwrite', []).user).toBe(data);
+    expect(planTagImport(reply, data, {}).user).toBe(data);
   });
 
   test('importing an export of the same songs changes nothing, in either mode', () => {
@@ -216,7 +229,7 @@ describe('planTagImport', () => {
     expect(reply.unknown).toEqual([]);
     expect(reply.unreadable).toEqual([]);
     for (const mode of ['fill', 'overwrite'] as const) {
-      const plan = planTagImport(reply, data, mode, Object.keys(data.properties));
+      const plan = planTagImport(reply, data, every(mode, Object.keys(data.properties)));
       expect(plan.user).toBe(data);
     }
   });
@@ -238,7 +251,7 @@ describe('a large library', () => {
     const started = performance.now();
     const csv = tagCsvText(tagTable(big, data, songsFor(big, data, { kind: 'all' }), roles));
     const reply = readReply(readTagCsv(csv), big, data);
-    const plan = planTagImport(reply, data, 'overwrite', Object.keys(data.properties));
+    const plan = planTagImport(reply, data, every('overwrite', Object.keys(data.properties)));
     const seconds = (performance.now() - started) / 1000;
 
     expect(reply.unmatched).toEqual([]);
