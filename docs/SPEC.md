@@ -14,7 +14,7 @@ Hand-drawn layout sketches: `docs/sketches/MusicTrackerImages.pdf` (5 pages, des
 Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic ──CSV──▶ TuneMyMusic ──▶ Spotify
                                                  ▲      │
                                                  │      ▼
-                                         tagged CSV   partial-tag CSV + tagging guide
+                                         tagged CSV   partial-tag CSV + prompt
                                                  ▲      │
                                                  └─ LLM ┘
 ```
@@ -86,9 +86,10 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
 ### Tab 1: Song Bank (sketch p.1)
 - "Import / Export" row of four rounded cards with a (?) help icon:
   - **Import Library**: Exportify zip.
-  - **Export Tags**: tag CSV + tagging guide for the LLM.
+  - **Export Tags**: opens a modal (§6.2) to download a tag CSV and copy a prompt for the LLM.
   - **Import Tags**: LLM output.
   - **Export Playlists**: TuneMyMusic CSV.
+- A (?) button beside the "Import / Export" header opens a modal of fixed size with scrollable text explaining how to import a library from Exportify and how the tag round-trip with an LLM works. Three short sections: (1) bring in your library: export playlists from Exportify as a zip and drop it in; (2) tag with an AI assistant: Export Tags, choose songs and columns, download the CSV, copy the prompt, upload the CSV and paste the prompt into the assistant; (3) bring the tags back: ask for the answer as a new CSV file, Import Tags, check the summary, apply, undo if needed. A note says that exporting sends the song list to whichever assistant the user picks. The wording is written when it is built.
 - "Song Bank" section containing the full-library `<SongTable>`:
   - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist (artists ordered by how many songs credit them, featured or not). Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range.
   - Filters are unsaved `Condition`s run by the same engine as smart playlists.
@@ -264,7 +265,7 @@ Mood names are unique and cannot reuse a property name (both appear as table col
 ### Properties
 - No free-text property type, and no user-chosen colours on properties, options, nodes or moods.
 - **Built-ins** (Genre, Language) cannot be deleted, renamed or retyped; their options and tree are freely editable.
-- **Starter content:** Genre ships with a small tree (about 10 top-level genres with a few children each) and Language with a list of common languages, all editable and deletable, so the LLM tagging guide has allowed values from day one.
+- **Starter content:** Genre ships with a small tree (about 10 top-level genres with a few children each) and Language with a list of common languages, all editable and deletable, so the LLM prompt has allowed values from day one.
 - **Editing a property that has tags** (all undoable):
   - Rename: free.
   - Change type: not allowed.
@@ -440,10 +441,22 @@ Computed by memoized selectors from the stored data:
 - Not undoable; the preview is the confirmation step.
 
 ### 6.2 Tag CSV export (for the LLM)
-Columns:
+**Export Tags** is a modal opened from the Song Bank card. The user is never sent to another page, and the modal has no song table of its own.
+
+Songs (choose one):
+- **All songs**
+- **Songs missing a property**: pick the property
+- **Selected songs**: the rows selected in the Song Bank (so "select all" there covers every filtered song). Disabled, with a hint to select songs first, when nothing is selected.
+
+Columns: each property has a three-way choice.
+- **Not included**: no column in the CSV.
+- **Reference only**: a column with the existing tags, as context for the LLM (e.g. Genre helping it choose Language). The prompt tells it to leave that column unchanged.
+- **Fill in**: a column with the existing tags, which the prompt asks the LLM to fill (blank cells are the ones to fill).
+
+Genre, Language and the user's own list and yes/no properties start on Fill in; number properties start on Not included, since an LLM cannot know, say, a personal rating. The fixed song columns below are always included as reference.
 - `song_id, title, artist, album, year`
 - `energy, valence, danceability, tempo`
-- then one column per property, named by property name.
+- then one column per property that is Reference only or Fill in, named by property name, with existing tags filled in.
 
 Value encoding:
 - multi-values separated by `; `
@@ -451,24 +464,27 @@ Value encoding:
 - booleans `true` / `false`
 - blank = untagged
 
-Options:
-- all songs / only untagged / only songs missing property X / current selection
-- chunked into files of N rows (default 150)
+Output: **one CSV with all the chosen songs**; no chunking and no zip. Multiple files can be added later if a real problem shows up.
 
-Bundle a `tagging_guide.md` with:
-- every property, its type and allowed values
-- the full genre tree
-- the encoding rules
-- a placeholder section for the user's own instructions
-
-Download the CSV(s) and guide together as one zip.
+Prompt: the modal also generates a prompt to copy. The user downloads the CSV, uploads it to their LLM of choice and pastes the prompt. The prompt:
+- explains which columns to fill in and which are reference only, with advice on how
+- lists each Fill in property, its type and its allowed values (the full genre tree for Genre)
+- states the encoding rules
+- always tells the LLM to fill the CSV using only the listed values, so the CSV never carries new genres or other new values
+- always tells the LLM to leave a cell blank when nothing fits, to keep `song_id` and the row order unchanged, and to give its answer as a new CSV file (not text in the chat), since the import takes files only
+- has two options in the modal:
+  - a checkbox that adds: after the CSV, explore new subgenres for the songs that match none of the genres and discuss a better breakdown of my genre tree. That discussion happens in the chat afterwards, and the user changes their tree in the app themselves.
+  - a free-text box whose contents are added to the prompt.
+- Exact wording is settled when the prompt is built, and tried with a real LLM.
 
 ### 6.3 Tag CSV import (LLM output)
+- **Import Tags** is a modal opened from the Song Bank card. It takes a CSV file only (dropped or chosen), with no paste box.
 - Match by `song_id`, falling back to normalized title + first artist. Report unmatched rows.
-- Resolve labels and paths to IDs (§4 ID policy). A tree value without a path resolves only if exactly one node has that name; otherwise it is unknown. A name renamed since export is also unknown, and the user maps it. **Unknown values** are collected and shown to the user, who can create each one, map it to an existing value, or skip it.
-- **Merge mode:** "fill blanks only" (default) or "overwrite".
+- Resolve labels and paths to IDs (§4 ID policy). A tree value without a path resolves only if exactly one node has that name; otherwise it is unknown. A name renamed since export is also unknown. **Unknown values** are skipped, never created or mapped. The preview lists each one with the number of songs it affects; the user can add it to their list and import again.
+- **Merge mode:** "fill blanks only" (default) or "overwrite", chosen in the preview, which updates its counts when the choice changes.
 - **Blank cells never erase existing tags.**
-- Show a diff preview before applying, e.g. "312 songs change · 41 unknown values · 3 unmatched rows".
+- The preview is a summary only, with no list of individual songs: a headline ("312 songs will change"), a line per property found in the file with its count and a checkbox (all ticked; unticking one means its tags are not taken from the file, and the counts update), and, only when there are any, the problems (unmatched rows, skipped unknown values with song counts, ignored columns, unreadable cells such as text in a number column). It also holds the merge mode choice and the Apply button. After applying, the modal closes and the usual undo snackbar appears.
+- Show a summary preview before applying, e.g. "312 songs change · 41 unknown values skipped · 3 unmatched rows".
 - Applying it is one undo step.
 
 ### 6.4 TuneMyMusic export
@@ -565,7 +581,7 @@ Requirements:
 src/
   app/          store.ts, theme.ts, routes.tsx, App.tsx
   domain/       types.ts, schema.ts (zod), names.ts (derived IDs), features.ts, builtins.ts, ids.ts, tags.ts, properties.ts, conditions.ts (rule matching), distance.ts, playlistEngine.ts, moodEngine.ts, smoothOrder.ts, tree.ts, importMerge.ts, migrate.ts
-  io/           exportify.ts, tagCsv.ts, taggingGuide.ts, tuneMyMusic.ts, libraryFile.ts
+  io/           exportify.ts, tagCsv.ts, tagPrompt.ts, tuneMyMusic.ts, libraryFile.ts
   sync/         libraryStore.ts (interface), indexedDbCache.ts, supabaseStore.ts, auth.ts, syncMiddleware.ts
   store/        catalogSlice.ts, userSlice.ts (properties/tags/moods/similarityMeasures/playlists), undo.ts, uiSlice.ts, selectors.ts
   components/   SongTable/, TagChip/, TreeEditor/, RuleBuilder/, ImportPreviewDialog/
@@ -593,7 +609,8 @@ Each milestone ends with typecheck, lint and tests passing, plus a manual check 
    - Tag cells in the table; bulk tagging of selected rows; undo for all user-data changes.
    - Property page; Song Bank filter bar and search (builds the condition matcher that playlists reuse).
 3. **LLM tag round-trip**
-   - Tag CSV export (filters, chunking, guide, zip).
+   - Tag CSV export modal: song choice, column choice, one CSV, generated prompt with options.
+   - (?) help modal for the Import / Export row.
    - Tag CSV import with diff preview, unknown-value resolution and merge modes.
 4. **Moods**
    - Shared feature table and weighted L2 `distance`.
