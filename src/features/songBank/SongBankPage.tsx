@@ -13,6 +13,7 @@ import { BulkTagDialog } from './BulkTagDialog';
 import { ExportTagsDialog } from './ExportTagsDialog';
 import { FilterBar } from './FilterBar';
 import { ImportExportCards } from './ImportExportCards';
+import { ImportExportHelp } from './ImportExportHelp';
 import { ImportTagsDialog } from './ImportTagsDialog';
 import { UploadArea } from './UploadArea';
 import { useFilteredSongs } from './useFilteredSongs';
@@ -41,7 +42,10 @@ export function SongBankPage() {
         <UploadArea onChoose={importer.chooseFiles} onDrop={(files) => void importer.readFiles(files)} />
       ) : (
         <>
-          <Typography variant="h2">Import / Export</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Typography variant="h2">Import / Export</Typography>
+            <ImportExportHelp />
+          </Box>
           <ImportExportCards
             onImportLibrary={importer.chooseFiles}
             onExportTags={() => setExporting(true)}
