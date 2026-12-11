@@ -41,7 +41,7 @@ React SPA for tagging a Spotify library (imported from Exportify CSVs) with genr
 ```
 src/app/         store, theme, routes, App
 src/domain/      types, zod schemas, features, distance, playlistEngine, moodEngine, smoothOrder, tree, importMerge, migrate
-src/io/          exportify, tagCsv, taggingGuide, tuneMyMusic, libraryFile
+src/io/          exportify, tagCsv, tagPrompt, tuneMyMusic, libraryFile
 src/sync/        LibraryStore interface, IndexedDB cache, Supabase store, auth
 src/store/       slices, undo, selectors
 src/components/  SongTable, TagChip, TreeEditor, RuleBuilder, ImportPreviewDialog
@@ -60,7 +60,8 @@ test/fixtures/   sample Exportify CSVs/zip, sample LLM output
 - Put styling in the theme or `sx`. No ad-hoc CSS files and no hard-coded colours outside the theme.
 
 ## Workflow
-- Work one milestone at a time (see `docs/SPEC.md` §10). Propose a plan before writing code for a new milestone.
+- Work one milestone at a time (see `docs/SPEC.md` §10).
+- Before writing up the plan for a milestone, talk through its design decisions with the user, one topic at a time: screens, flows, data rules and edge cases. Record what is decided in `docs/SPEC.md`. Only then propose the plan, then write code.
 - Before saying something is done, run typecheck, lint and tests, and fix failures.
 - Write domain logic test-first where practical, using fixtures in `test/fixtures/`.
 - Keep commits small and focused, one feature or fix per commit.
