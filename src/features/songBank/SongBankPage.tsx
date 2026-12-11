@@ -10,6 +10,7 @@ import { GENRE_ID, LANGUAGE_ID } from '../../domain/builtins';
 import type { SongId } from '../../domain/types';
 import { selectSongIds } from '../../store/selectors';
 import { BulkTagDialog } from './BulkTagDialog';
+import { ExportTagsDialog } from './ExportTagsDialog';
 import { FilterBar } from './FilterBar';
 import { ImportExportCards } from './ImportExportCards';
 import { UploadArea } from './UploadArea';
@@ -24,6 +25,7 @@ export function SongBankPage() {
   const filtered = useFilteredSongs();
   const [selected, setSelected] = useState<SongId[]>([]);
   const [tagging, setTagging] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   return (
     <Stack spacing={3}>
@@ -38,7 +40,7 @@ export function SongBankPage() {
       ) : (
         <>
           <Typography variant="h2">Import / Export</Typography>
-          <ImportExportCards onImportLibrary={importer.chooseFiles} />
+          <ImportExportCards onImportLibrary={importer.chooseFiles} onExportTags={() => setExporting(true)} />
           <Typography variant="h2">Song Bank</Typography>
           <FilterBar />
           {selected.length > 0 && (
@@ -61,6 +63,7 @@ export function SongBankPage() {
         </>
       )}
       {tagging && <BulkTagDialog songIds={selected} onClose={() => setTagging(false)} />}
+      {exporting && <ExportTagsDialog selectedIds={selected} onClose={() => setExporting(false)} />}
       {importer.elements}
     </Stack>
   );

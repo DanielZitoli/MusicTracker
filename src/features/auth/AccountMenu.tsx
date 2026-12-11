@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector, type RootState } from '../../app/store';
 import { SCHEMA_VERSION, type LibraryFile } from '../../domain/types';
+import { downloadText } from '../../io/download';
 import { BACKUP_FILENAME, parseLibraryFile, serializeLibrary } from '../../io/libraryFile';
 import { libraryLoaded } from '../../store/actions';
 
@@ -28,14 +29,11 @@ export function AccountMenu() {
   const download = () => {
     setAnchor(null);
     const { catalog, user } = store.getState();
-    const blob = new Blob([serializeLibrary({ schemaVersion: SCHEMA_VERSION, catalog, user })], {
-      type: 'application/json',
-    });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = BACKUP_FILENAME;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadText(
+      BACKUP_FILENAME,
+      serializeLibrary({ schemaVersion: SCHEMA_VERSION, catalog, user }),
+      'application/json',
+    );
   };
 
   const read = async (file: File) => {
