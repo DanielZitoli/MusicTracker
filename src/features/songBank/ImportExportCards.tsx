@@ -9,9 +9,10 @@ import Typography from '@mui/material/Typography';
 interface Props {
   onImportLibrary: () => void;
   onExportTags: () => void;
+  onImportTags: () => void;
 }
 
-export function ImportExportCards({ onImportLibrary, onExportTags }: Props) {
+export function ImportExportCards({ onImportLibrary, onExportTags, onImportTags }: Props) {
   const cards = [
     {
       title: 'Import Library',
@@ -25,7 +26,12 @@ export function ImportExportCards({ onImportLibrary, onExportTags }: Props) {
       help: 'Download a CSV and copy a prompt to give to an AI assistant.',
       onClick: onExportTags,
     },
-    { title: 'Import Tags', help: 'Load the tags the AI assistant sends back.' },
+    {
+      title: 'Import Tags',
+      subtitle: 'CSV from your AI',
+      help: 'Load the tags the AI assistant sends back.',
+      onClick: onImportTags,
+    },
     { title: 'Export Playlists', help: 'Download a TuneMyMusic CSV to recreate playlists in Spotify.' },
   ];
 

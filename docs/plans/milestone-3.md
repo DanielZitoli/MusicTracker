@@ -44,5 +44,5 @@ Say if you want any changed.
 - Reply rows match on `song_id` first, then on title plus first artist.
 - If a song appears twice in the reply, the later row wins.
 - A single-value property keeps the first value if the reply gives several. A number outside the property's limits is moved to the nearest allowed value. Booleans are `true` or `false` in any case; anything else is unreadable.
-- Reply columns that are not properties (the song details, or a property you have since deleted) are ignored and listed in the summary.
+- Reply columns that are not properties (an extra column, or a property you have since deleted) are ignored and listed in the summary. The song detail columns are ignored without a mention.
 - A file that cannot be read as a tag CSV shows an error and changes nothing.
