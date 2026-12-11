@@ -1,10 +1,16 @@
-import type { Option, PropertyDef, PropertyId, TreeNode } from './types';
+import type { Option, PropertyDef, PropertyId, TreeNode, UserData } from './types';
 
 export const GENRE_ID = 'prop_genre';
 export const LANGUAGE_ID = 'prop_language';
 
 /** Genre and Language cannot be deleted, renamed or retyped. Their values can. */
 export const isBuiltIn = (id: PropertyId) => id === GENRE_ID || id === LANGUAGE_ID;
+
+/** Genre and Language first, then the user's own by name. */
+export const sortedProperties = (user: UserData): PropertyDef[] =>
+  Object.values(user.properties).sort(
+    (a, b) => Number(isBuiltIn(b.id)) - Number(isBuiltIn(a.id)) || a.name.localeCompare(b.name),
+  );
 
 const STARTER_GENRES: [string, string[]][] = [
   ['Pop', ['Dance Pop', 'Indie Pop', 'Synth-pop']],

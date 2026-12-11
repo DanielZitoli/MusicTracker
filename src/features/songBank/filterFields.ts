@@ -1,5 +1,5 @@
 // What the filter bar offers, and how its picks turn into conditions.
-import { isBuiltIn } from '../../domain/builtins';
+import { sortedProperties } from '../../domain/builtins';
 import { FEATURES, SHOWN_FEATURES } from '../../domain/features';
 import { valueChoices } from '../../domain/tags';
 import type { Catalog, Condition, FieldRef, UserData } from '../../domain/types';
@@ -49,11 +49,7 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
   const extra: FilterField[] = [];
   const untagged = { id: UNTAGGED, label: 'Untagged' };
 
-  // Genre and Language first, then the user's own.
-  const properties = Object.values(user.properties).sort(
-    (a, b) => Number(isBuiltIn(b.id)) - Number(isBuiltIn(a.id)) || a.name.localeCompare(b.name),
-  );
-  for (const def of properties) {
+  for (const def of sortedProperties(user)) {
     const field: FieldRef = { kind: 'property', id: def.id };
     const base = { label: def.name, field };
     if (def.type === 'number') {
