@@ -1,4 +1,4 @@
-import { builtInProperties, GENRE_ID } from './builtins';
+import { builtInProperties, GENRE_ID, starterMoods } from './builtins';
 import { librarySchema } from './schema';
 import { flattenTree, pathLabel, type Nodes } from './tree';
 import { SCHEMA_VERSION, type LibraryFile } from './types';
@@ -30,6 +30,11 @@ const steps: Record<number, Step> = {
     );
     return { ...library, user: { ...user, properties } };
   },
+  // 4 adds the starter moods (and moods can only use Energy, Valence, Danceability and Mode).
+  3: (library) => {
+    const user = (library.user ?? {}) as { moods?: object };
+    return { ...library, user: { ...user, moods: { ...starterMoods(), ...user.moods } } };
+  },
 };
 
 export class LibraryFormatError extends Error {}
@@ -38,7 +43,7 @@ export function emptyLibrary(): LibraryFile {
   return {
     schemaVersion: SCHEMA_VERSION,
     catalog: { songs: {}, artists: {}, sources: {} },
-    user: { properties: builtInProperties(), tags: {}, moods: {}, similarityMeasures: {}, playlists: {} },
+    user: { properties: builtInProperties(), tags: {}, moods: starterMoods(), similarityMeasures: {}, playlists: {} },
   };
 }
 

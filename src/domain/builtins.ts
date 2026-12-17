@@ -1,4 +1,4 @@
-import type { Option, PropertyDef, PropertyId, TreeNode, UserData } from './types';
+import type { MoodDef, MoodId, Option, PropertyDef, PropertyId, TreeNode, UserData } from './types';
 
 export const GENRE_ID = 'prop_genre';
 export const LANGUAGE_ID = 'prop_language';
@@ -33,6 +33,14 @@ const STARTER_LANGUAGES = [
 
 // Starter IDs are fixed, so the same upgrade gives the same library everywhere.
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
+/** A new library starts with these. They can be edited and deleted like any mood. */
+export function starterMoods(): Record<MoodId, MoodDef> {
+  return {
+    mood_chill: { id: 'mood_chill', name: 'Chill', target: { energy: 0, danceability: 0 }, weights: { energy: 1, danceability: 2 } },
+    mood_hype: { id: 'mood_hype', name: 'Hype', target: { energy: 1, danceability: 1 }, weights: { energy: 1, danceability: 1 } },
+  };
+}
 
 export function builtInProperties(): Record<PropertyId, PropertyDef> {
   const nodes: Record<string, TreeNode> = {};

@@ -12,7 +12,7 @@ export type MoodId = string;
 export type MeasureId = string;
 export type PlaylistId = string;
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface LibraryFile {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -117,15 +117,8 @@ export type TagValue = number | boolean | string[];
 export type MetricFeature = FeatureKey | 'year' | 'durationMs';
 export type Weights = Partial<Record<MetricFeature, number>>;
 
-export type MoodFeature =
-  | 'danceability'
-  | 'energy'
-  | 'valence'
-  | 'speechiness'
-  | 'acousticness'
-  | 'instrumentalness'
-  | 'liveness'
-  | 'mode';
+/** Only features that are shown in the table and have two natural extremes. */
+export type MoodFeature = 'energy' | 'valence' | 'danceability' | 'mode';
 
 export interface MoodDef {
   id: MoodId;

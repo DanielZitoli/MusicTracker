@@ -64,7 +64,7 @@ describe('migrate', () => {
     old.schemaVersion = 1;
     old.user.properties = {};
     const library = migrate(old);
-    expect(library.schemaVersion).toBe(3);
+    expect(library.schemaVersion).toBe(4);
     expect(library.user.properties).toEqual(emptyLibrary().user.properties);
     expect(Object.keys(library.user.properties)).toEqual(['prop_genre', 'prop_language']);
   });
@@ -109,6 +109,39 @@ describe('migrate', () => {
     const { properties } = migrate(old).user;
     expect(properties.prop_a).toEqual({ id: 'prop_a', name: 'A', type: 'number', integer: true, min: 1, max: 5 });
     expect(properties.prop_b).toMatchObject({ integer: false, min: 0, max: 1 });
+  });
+
+  test('gives a version 3 library the starter moods, and keeps its own', () => {
+    const old = structuredClone(emptyLibrary()) as unknown as {
+      schemaVersion: number;
+      user: { moods: Record<string, unknown> };
+    };
+    old.schemaVersion = 3;
+    old.user.moods = { mood_mine: { id: 'mood_mine', name: 'Mine', target: { valence: 1 }, weights: { valence: 1 } } };
+    const { moods } = migrate(old).user;
+    expect(Object.keys(moods).sort()).toEqual(['mood_chill', 'mood_hype', 'mood_mine']);
+    expect(moods.mood_chill).toEqual({
+      id: 'mood_chill',
+      name: 'Chill',
+      target: { energy: 0, danceability: 0 },
+      weights: { energy: 1, danceability: 2 },
+    });
+  });
+
+  test('does not bring the starter moods back to a version 4 library', () => {
+    const library = emptyLibrary();
+    library.user.moods = {};
+    expect(migrate(structuredClone(library)).user.moods).toEqual({});
+  });
+
+  test('a new library has the starter moods', () => {
+    expect(Object.values(emptyLibrary().user.moods).map((mood) => mood.name)).toEqual(['Chill', 'Hype']);
+  });
+
+  test('rejects a mood that uses a feature moods cannot use', () => {
+    const library = emptyLibrary();
+    library.user.moods.mood_x = { id: 'mood_x', name: 'X', target: { liveness: 1 }, weights: { liveness: 1 } } as never;
+    expect(() => migrate(library)).toThrow(LibraryFormatError);
   });
 
   test('says where a damaged library is wrong', () => {
