@@ -29,7 +29,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 **Exportify CSV columns** (reference sample: `test/fixtures/Liked_Songs.csv`)
 - **Read:** Track URI, ISRC, Track Name, Album Name, Artist Name(s), Release Date, Duration (ms), Added At.
 - **Read (audio features):** Danceability, Energy, Key, Loudness, Mode, Speechiness, Acousticness, Instrumentalness, Liveness, Valence, Tempo, Time Signature.
-- **Shown** as table columns and filters: only Energy, Valence, Danceability, Tempo, Key and Mode. The others are imported and kept but not offered. Whether moods and similarity measures should offer them is to be decided at milestone 4.
+- **Shown** as table columns and filters: only Energy, Valence, Danceability, Tempo, Key and Mode. The others are imported and kept but not offered. Moods use only the shown features (decided at milestone 4). Whether similarity measures offer the hidden ones is decided at milestone 8.
 - **Ignored:** Popularity, Explicit, Added By, Genres, Record Label and anything else.
 - There are no Artist URI or Album URI columns.
 - Multiple artists are joined with `;` (names may contain commas, e.g. "Tyler, The Creator").
@@ -91,7 +91,7 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
   - **Export Playlists**: TuneMyMusic CSV.
 - A (?) button beside the "Import / Export" header opens a modal of fixed size with scrollable text explaining how to import a library from Exportify and how the tag round-trip with an LLM works. Three short sections: (1) bring in your library: export playlists from Exportify as a zip and drop it in; (2) tag with an AI assistant: Export Tags, choose songs and columns, download the CSV, copy the prompt, upload the CSV and paste the prompt into the assistant; (3) bring the tags back: ask for the answer as a new CSV file, Import Tags, check the summary, apply, undo if needed. A note says that exporting sends the song list to whichever assistant the user picks. The wording is written when it is built.
 - "Song Bank" section containing the full-library `<SongTable>`:
-  - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist (artists ordered by how many songs credit them, featured or not). Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range.
+  - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist (artists ordered by how many songs credit them, featured or not). Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range. Each mood is an optional column (off by default, via Choose columns) and an optional range filter (via Add filter).
   - Filters are unsaved `Condition`s run by the same engine as smart playlists.
   - **Search** over title, artist and album.
   - "Select" toggle for row selection, then actions on the selection: bulk tag, include in playlist X, exclude from playlist X (more later). "Select all" means every row matching the filters, not only those on screen.
@@ -100,6 +100,8 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
 
 ### Tab 2: Properties (sketch p.2)
 - **Moods**: cards with name + recipe (e.g. "Chill · Low energy · Low danceability ×2"), a (+) button, and a (?) explaining mood scores. No song counts: moods have no threshold.
+  - **Starter moods**: a library starts with **Chill** (Low energy, Low danceability ×2) and **Hype** (High energy, High danceability), editable and deletable. Existing libraries get them once, by the migration that introduces them.
+  - **(+)** creates a mood named "New mood" ("New mood 2" if taken) with every feature Off and opens its page, with the name selected for typing. There is no separate save step: like every user change it is one undo step.
 - **Genres**: a tree editor inside one rounded container (e.g. R&B → Soul, Contemporary R&B, Bedroom R&B; Rock → Indie, …), with (+) to add nodes.
 - **Filters**: cards for other custom properties (e.g. Language), with (+) to create a new one. A card opens the property page.
 - **Similarity Measures** (below Filters, not in sketches; milestone 8): cards with name + weighted features, with (+).
@@ -109,9 +111,10 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
 - Property settings: name, single or multiple values; for numbers, whole or decimal and optional limits.
 
 ### Mood detail page (sketch p.3), e.g. "Chill"
-- One pill per feature: Energy [Low], Valence [Off], Danceability [Low]. Each cycles Low / Off / High, with a weight (default 1×).
-- "Add feature" offers the other mood features (§4 Moods). The mode pill reads Minor / Off / Major.
-- `<SongTable>` ranked by mood score (e.g. Sparks 0.92, … 0.84).
+- The title is edited in place to rename. Names are unique and cannot match a property name.
+- A Delete button asks for confirmation (the dialog says the mood will be removed; Undo also reverses it). Once playlists exist, a playlist rule that uses a deleted mood is broken (see Smart playlists).
+- Always four rows, one per mood feature (Energy, Valence, Danceability, Mode), with no "Add feature" button. Each is Low / Off / High (Mode: Minor / Off / Major) and is Off in a new mood. A weight appears next to any row that is not Off: a small stepper of whole numbers from 1× to 5×, starting at 1×.
+- `<SongTable>` of every song ranked by mood score (e.g. Sparks 0.92, … 0.84), with the score as the first column after the title and the usual columns and sorting. A mood with every feature Off shows a hint to turn one on.
 
 ### Similarity Measure detail page (not in sketches)
 - A weight per feature (Off by default).
@@ -315,9 +318,8 @@ The feature table in `src/domain/` holds each feature's label, scale and whether
 ### Moods
 A mood is a **computed property**: a score for every song, used to show, sort and filter. It has no threshold and no membership; a smart playlist sets any cutoff (`Chill ≥ 0.7`).
 ```ts
-// only features with two meaningful extremes
-type MoodFeature = 'danceability' | 'energy' | 'valence' | 'speechiness'
-                 | 'acousticness' | 'instrumentalness' | 'liveness' | 'mode';
+// only shown features with two meaningful extremes
+type MoodFeature = 'danceability' | 'energy' | 'valence' | 'mode';
 
 interface MoodDef {
   id: MoodId; name: string;
@@ -329,6 +331,8 @@ interface MoodDef {
 - Low / High pills set a target of 0 / 1 (`mode`: 0 minor, 1 major).
 - Moods cannot use tempo, loudness, year, duration, key or time signature: none has a natural extreme to compare against. Similarity measures can use all of them, because they compare two real songs.
 - Songs missing a weighted value score `null` and appear as "unknown".
+- **Display:** scores are shown as decimals with two places (0.92) in table columns and filtered by a 0–1 range. A song with no score shows a dash, and sorts after every scored song in either direction.
+- A mood with every feature Off has no weighted feature, so every song scores `null`; the mood page says to turn a feature on.
 - Scores are absolute, so some moods top out well below 1. The rule builder shows a live match count to help pick a cutoff.
 
 ### Similarity measures
