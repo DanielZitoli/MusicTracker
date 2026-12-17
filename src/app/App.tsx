@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AnalyzePage } from '../features/analyze/AnalyzePage';
 import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
+import { MoodPage } from '../features/properties/MoodPage';
 import { PropertiesPage } from '../features/properties/PropertiesPage';
 import { PropertyPage } from '../features/properties/PropertyPage';
 import { SongBankPage } from '../features/songBank/SongBankPage';
@@ -31,6 +32,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<SongBankPage />} />
               <Route path="/properties" element={<PropertiesPage />} />
+              <Route path="/properties/moods/:moodId" element={<MoodPage />} />
               <Route path="/properties/:propertyId" element={<PropertyPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />
               <Route path="/analyze" element={<AnalyzePage />} />

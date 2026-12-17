@@ -129,6 +129,6 @@ describe('moodRecipe and sortedMoods', () => {
   });
 
   test('sorts by name', () => {
-    expect(edit.sortedMoods(user()).map((mood) => mood.name)).toEqual(['Chill', 'Hype']);
+    expect(edit.sortedMoods(user().moods).map((mood) => mood.name)).toEqual(['Chill', 'Hype']);
   });
 });

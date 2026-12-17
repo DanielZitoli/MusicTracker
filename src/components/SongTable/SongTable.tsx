@@ -30,7 +30,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store';
 import type { SongId, SourceId } from '../../domain/types';
-import { selectDateAdded } from '../../store/selectors';
+import { selectDateAdded, selectMoodScores } from '../../store/selectors';
 import { tableViewChanged } from '../../store/uiSlice';
 import type { TableViewState } from '../../sync/deviceSettings';
 import { TagEditor } from '../TagEditor';
@@ -105,6 +105,8 @@ export function SongTable({
   const saved = useAppSelector((state) => state.ui.tableViews[viewKey]);
   const properties = useAppSelector((state) => state.user.properties);
   const tags = useAppSelector((state) => state.user.tags);
+  const moods = useAppSelector((state) => state.user.moods);
+  const moodScores = useAppSelector(selectMoodScores);
   /** The tag cell being edited, and where on screen it is. */
   const [editing, setEditing] = useState<{ songId: SongId; propertyId: string; top: number; left: number } | null>(null);
 
@@ -129,7 +131,7 @@ export function SongTable({
 
   /** The row ticked last: shift-click reaches from here. */
   const lastClicked = useRef<SongId | null>(null);
-  const columns = useMemo(() => allColumns(properties), [properties]);
+  const columns = useMemo(() => allColumns(properties, moods, moodScores), [properties, moods, moodScores]);
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
   const view = useMemo(() => resolveView(saved, defaultColumns, columns), [saved, defaultColumns, columns]);

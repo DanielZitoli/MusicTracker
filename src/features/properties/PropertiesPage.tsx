@@ -10,13 +10,18 @@ import { Link, useNavigate } from 'react-router';
 import { useAppSelector } from '../../app/store';
 import { TreeEditor } from '../../components/TreeEditor';
 import { GENRE_ID } from '../../domain/builtins';
+import { createMood, moodRecipe, sortedMoods } from '../../domain/moods';
 import type { PropertyDef } from '../../domain/types';
 import { selectSongIds } from '../../store/selectors';
+import { useEditUser } from '../../store/useEditUser';
+import { MoodsHelp } from './MoodsHelp';
 import { NewPropertyDialog } from './NewPropertyDialog';
 import { describeProperty } from './describe';
 
 export function PropertiesPage() {
   const properties = useAppSelector((state) => state.user.properties);
+  const moods = useAppSelector((state) => state.user.moods);
+  const edit = useEditUser();
   const tags = useAppSelector((state) => state.user.tags);
   const songIds = useAppSelector(selectSongIds);
   const navigate = useNavigate();
@@ -25,15 +30,40 @@ export function PropertiesPage() {
   const cards = Object.values(properties)
     .filter((def) => def.id !== GENRE_ID)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const moodCards = sortedMoods(moods);
+  const addMood = () => {
+    let id = '';
+    const problem = edit('Added a mood', (user) => {
+      const created = createMood(user);
+      id = created.id;
+      return created.user;
+    });
+    if (!problem) void navigate(`/properties/moods/${id}`, { state: { isNew: true } });
+  };
   const tagged = (def: PropertyDef) => songIds.filter((id) => tags[id]?.[def.id] !== undefined).length;
 
   return (
     <Stack spacing={4}>
       <section>
-        <Typography variant="h2">Moods</Typography>
-        <Typography color="text.secondary" sx={{ mt: 1 }}>
-          Moods arrive in a later milestone.
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1.5 }}>
+          <Typography variant="h2">Moods</Typography>
+          <MoodsHelp />
+          <Button startIcon={<AddIcon />} onClick={addMood} sx={{ ml: 'auto' }}>
+            New mood
+          </Button>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 2 }}>
+          {moodCards.map((mood) => (
+            <Card key={mood.id}>
+              <CardActionArea component={Link} to={`/properties/moods/${mood.id}`} sx={{ p: 2.5, height: '100%' }}>
+                <Typography sx={{ fontWeight: 700 }}>{mood.name}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {moodRecipe(mood)}
+                </Typography>
+              </CardActionArea>
+            </Card>
+          ))}
+        </Box>
       </section>
 
       <section>

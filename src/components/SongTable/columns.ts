@@ -1,9 +1,9 @@
 import { FEATURES, SHOWN_FEATURES } from '../../domain/features';
 import { pathLabel } from '../../domain/tree';
-import type { Artist, ArtistId, FeatureKey, PropertyDef, PropertyId, Song, SongId, TagValue } from '../../domain/types';
+import type { Artist, ArtistId, FeatureKey, MoodDef, MoodId, PropertyDef, PropertyId, Song, SongId, TagValue } from '../../domain/types';
 import type { TableViewState } from '../../sync/deviceSettings';
 
-/** A meta key or FeatureKey for now; property and mood IDs join later. */
+/** A meta key, a FeatureKey, a PropertyId or a MoodId. */
 export type ColumnKey = string;
 
 export interface SongRow {
@@ -122,12 +122,32 @@ function propertyColumn(def: PropertyDef): SongColumn {
   };
 }
 
-/** The built-in columns plus one per property. */
-export const allColumns = (properties: Record<PropertyId, PropertyDef>): SongColumn[] => [
+/** A mood's score, 0..1. Songs without one show a dash and sort last. */
+function moodColumn(mood: MoodDef, scores: Map<SongId, number | null> | undefined): SongColumn {
+  return {
+    key: mood.id,
+    label: mood.name,
+    width: 140,
+    numeric: true,
+    bar: true,
+    value: (row) => scores?.get(row.id) ?? undefined,
+    format: (value) => Number(value).toFixed(2),
+  };
+}
+
+/** The built-in columns plus one per property and one per mood. */
+export const allColumns = (
+  properties: Record<PropertyId, PropertyDef>,
+  moods: Record<MoodId, MoodDef>,
+  moodScores: Record<MoodId, Map<SongId, number | null>>,
+): SongColumn[] => [
   ...SONG_COLUMNS,
   ...Object.values(properties)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(propertyColumn),
+  ...Object.values(moods)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((mood) => moodColumn(mood, moodScores[mood.id])),
 ];
 
 /** The saved view for this table, filled in with defaults and any newer columns. */

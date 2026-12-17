@@ -85,8 +85,8 @@ export function deleteMood(user: UserData, id: MoodId): UserData {
   return { ...user, moods };
 }
 
-export const sortedMoods = (user: UserData): MoodDef[] =>
-  Object.values(user.moods).sort((a, b) => a.name.localeCompare(b.name));
+export const sortedMoods = (moods: Record<MoodId, MoodDef>): MoodDef[] =>
+  Object.values(moods).sort((a, b) => a.name.localeCompare(b.name));
 
 const FEATURE_WORDS: Record<MoodFeature, [low: string, high: string]> = {
   energy: ['Low energy', 'High energy'],
