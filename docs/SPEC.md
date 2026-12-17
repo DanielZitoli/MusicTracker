@@ -584,7 +584,7 @@ Requirements:
 ```
 src/
   app/          store.ts, theme.ts, routes.tsx, App.tsx
-  domain/       types.ts, schema.ts (zod), names.ts (derived IDs), features.ts, builtins.ts, ids.ts, tags.ts, properties.ts, conditions.ts (rule matching), distance.ts, playlistEngine.ts, moodEngine.ts, smoothOrder.ts, tree.ts, importMerge.ts, migrate.ts
+  domain/       types.ts, schema.ts (zod), names.ts (derived IDs), features.ts, builtins.ts, ids.ts, tags.ts, properties.ts, conditions.ts (rule matching), distance.ts, playlistEngine.ts, moods.ts, smoothOrder.ts, tree.ts, importMerge.ts, migrate.ts
   io/           exportify.ts, tagCsv.ts, tagPrompt.ts, tuneMyMusic.ts, libraryFile.ts
   sync/         libraryStore.ts (interface), indexedDbCache.ts, supabaseStore.ts, auth.ts, syncMiddleware.ts
   store/        catalogSlice.ts, userSlice.ts (properties/tags/moods/similarityMeasures/playlists), undo.ts, uiSlice.ts, selectors.ts

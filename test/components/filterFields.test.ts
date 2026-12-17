@@ -10,8 +10,17 @@ const field = (label: string) => [...main, ...extra].find((candidate) => candida
 describe('filter fields', () => {
   test('offers only the audio features worth filtering on', () => {
     expect(extra.map((f) => f.label)).toEqual([
-      'Energy', 'Valence', 'Danceability', 'Tempo', 'Key', 'Mode', 'Year', 'Duration (minutes)',
+      'Energy', 'Valence', 'Danceability', 'Tempo', 'Key', 'Mode', 'Year', 'Duration (minutes)', 'Chill', 'Hype',
     ]);
+  });
+
+  test('offers each mood as a range, in name order', () => {
+    const data = emptyLibrary().user;
+    data.moods.mood_a = { id: 'mood_a', name: 'Anthemic', target: { energy: 1 }, weights: { energy: 1 } };
+    const labels = filterFields(library.catalog, data).extra.map((f) => f.label);
+    expect(labels.slice(-3)).toEqual(['Anthemic', 'Chill', 'Hype']);
+    const chill = filterFields(library.catalog, data).extra.find((f) => f.label === 'Chill')!;
+    expect(chill).toMatchObject({ kind: 'range', field: { kind: 'mood', id: 'mood_chill' } });
   });
 
   test('keeps properties, source and artist on the bar', () => {

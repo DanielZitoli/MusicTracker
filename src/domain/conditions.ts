@@ -18,7 +18,7 @@ export interface MatchContext {
   user: UserData;
   /** Needed by "in the last N days". */
   now: Date;
-  /** Mood scores arrive with moods; until then every score is unknown. */
+  /** A song's score for a mood; without this every score is unknown. */
   moodScore?: (moodId: MoodId, songId: SongId) => number | null;
 }
 

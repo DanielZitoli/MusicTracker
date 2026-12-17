@@ -74,6 +74,15 @@ describe('filterSongs', () => {
     expect(run([{ field: { kind: 'feature', key: 'mode' }, op: 'anyOf', values: [1] }])).toEqual(['a', 'b']);
   });
 
+  test('a mood range uses the score, and a song with no score never matches', () => {
+    const scores: Record<string, number | null> = { a: 0.9, b: 0.4, c: null };
+    const scored = { ...context(), moodScore: (_mood: string, songId: string) => scores[songId] ?? null };
+    const mood: FieldRef = { kind: 'mood', id: 'mood_chill' };
+    expect(filterSongs(ids, [[{ field: mood, op: 'gte', value: 0.7 }]], scored)).toEqual(['a']);
+    expect(filterSongs(ids, [[{ field: mood, op: 'between', min: 0.3, max: 0.5 }]], scored)).toEqual(['b']);
+    expect(filterSongs(ids, [[{ field: mood, op: 'empty' }]], scored)).toEqual(['c']);
+  });
+
   test('a broken condition leaves nothing, even beside a good one', () => {
     const good: Condition = { field: genre, op: 'anyOf', values: ['node_pop'] };
     expect(run([good, { field: genre, op: 'anyOf', values: ['deleted'] }])).toEqual([]);

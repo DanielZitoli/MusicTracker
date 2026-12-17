@@ -46,4 +46,16 @@ describe('selectMoodScores', () => {
     user.moods.mood_blank = { id: 'mood_blank', name: 'Blank', target: {}, weights: {} };
     expect(selectMoodScores(state([song('a', 0.5)], user)).mood_blank?.get('a')).toBeNull();
   });
+
+  test('scores 5,000 songs for 20 moods without noticeable delay', () => {
+    const user = emptyLibrary().user;
+    for (let i = 0; i < 20; i++) {
+      user.moods[`mood_${i}`] = { id: `mood_${i}`, name: `M${i}`, target: { energy: 1, mode: 0 }, weights: { energy: 2, mode: 1 } };
+    }
+    const songs = Array.from({ length: 5000 }, (_, i) => song(`s${i}`, (i % 100) / 100));
+    const started = performance.now();
+    const scores = selectMoodScores(state(songs, user));
+    expect((performance.now() - started) / 1000).toBeLessThan(2);
+    expect(scores.mood_0?.size).toBe(5000);
+  });
 });

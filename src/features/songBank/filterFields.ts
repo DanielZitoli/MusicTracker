@@ -1,6 +1,7 @@
 // What the filter bar offers, and how its picks turn into conditions.
 import { sortedProperties } from '../../domain/builtins';
 import { FEATURES, SHOWN_FEATURES } from '../../domain/features';
+import { sortedMoods } from '../../domain/moods';
 import { valueChoices } from '../../domain/tags';
 import type { Catalog, Condition, FieldRef, UserData } from '../../domain/types';
 
@@ -116,6 +117,10 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
     { label: 'Year', field: { kind: 'meta', key: 'year' }, kind: 'range', scale: 1, allowUntagged: false },
     { label: 'Duration (minutes)', field: { kind: 'meta', key: 'durationMs' }, kind: 'range', scale: 60_000, allowUntagged: false },
   );
+  // A mood's score runs from 0 to 1, like the audio features.
+  for (const mood of sortedMoods(user.moods)) {
+    extra.push({ label: mood.name, field: { kind: 'mood', id: mood.id }, kind: 'range', scale: 1, allowUntagged: false });
+  }
   return { main, extra };
 }
 

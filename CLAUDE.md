@@ -40,7 +40,7 @@ React SPA for tagging a Spotify library (imported from Exportify CSVs) with genr
 ## Folder layout
 ```
 src/app/         store, theme, routes, App
-src/domain/      types, zod schemas, features, distance, playlistEngine, moodEngine, smoothOrder, tree, importMerge, migrate
+src/domain/      types, zod schemas, features, distance, playlistEngine, moods, smoothOrder, tree, importMerge, migrate
 src/io/          exportify, tagCsv, tagPrompt, tuneMyMusic, libraryFile
 src/sync/        LibraryStore interface, IndexedDB cache, Supabase store, auth
 src/store/       slices, undo, selectors
