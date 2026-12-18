@@ -12,7 +12,7 @@ export type MoodId = string;
 export type MeasureId = string;
 export type PlaylistId = string;
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface LibraryFile {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -139,7 +139,7 @@ export interface SmartPlaylist {
   id: PlaylistId;
   name: string;
   description: string;
-  /** Groups are AND'd; conditions inside a group are OR'd. */
+  /** Rows are OR'd; the pills (conditions) inside a row are AND'd. */
   rules: Condition[][];
   include: SongId[];
   exclude: SongId[];
@@ -150,7 +150,8 @@ export type PlaylistOrder =
   | { mode: 'sort'; by: FieldRef; dir: 'asc' | 'desc' }
   | { mode: 'smooth'; measureId: MeasureId; startSongId?: SongId };
 
-export type Condition = { field: FieldRef; negate?: boolean } & (
+/** `orUntagged`: a song with no value also matches (no effect when `negate` is set). */
+export type Condition = { field: FieldRef; negate?: boolean; orUntagged?: boolean } & (
   | { op: 'is' | 'contains'; values: string[] }
   | { op: 'anyOf'; values: (string | number)[] }
   | { op: 'gte' | 'lte'; value: number }

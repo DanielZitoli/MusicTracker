@@ -100,7 +100,7 @@ const fieldRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('mood'), id }),
 ]);
 
-const conditionBase = { field: fieldRefSchema, negate: z.boolean().optional() };
+const conditionBase = { field: fieldRefSchema, negate: z.boolean().optional(), orUntagged: z.boolean().optional() };
 const conditionSchema = z.discriminatedUnion('op', [
   z.object({ ...conditionBase, op: z.enum(['is', 'contains']), values: z.array(z.string()) }),
   z.object({ ...conditionBase, op: z.literal('anyOf'), values: z.array(z.union([z.string(), z.number()])) }),

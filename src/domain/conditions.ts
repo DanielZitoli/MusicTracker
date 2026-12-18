@@ -1,5 +1,5 @@
-// Decides whether a song meets conditions. Used by the Song Bank filters and smart playlists.
-// See SPEC §4 "Smart playlists" for the rules.
+// Decides whether a song meets conditions. Used by the Song Bank filter (one row of pills) and smart playlists
+// (rows that are OR'd). See SPEC §4 "Smart playlists" for the rules.
 import { ancestorsOf } from './tree';
 import type {
   Catalog,
@@ -22,9 +22,9 @@ export interface MatchContext {
   moodScore?: (moodId: MoodId, songId: SongId) => number | null;
 }
 
-type Membership = Map<SongId, { addedAt: string; sourceIds: SourceId[] }>;
+export type Membership = Map<SongId, { addedAt: string; sourceIds: SourceId[] }>;
 
-function membership(catalog: Catalog): Membership {
+export function membership(catalog: Catalog): Membership {
   const result: Membership = new Map();
   for (const source of Object.values(catalog.sources)) {
     for (const { songId, addedAt } of source.entries) {
@@ -55,10 +55,10 @@ export function isBroken(condition: Condition, { catalog, user }: MatchContext):
   return false;
 }
 
-type Value = string | number | boolean | (string | number)[] | undefined;
+export type Value = string | number | boolean | (string | number)[] | undefined;
 
 /** The song's value for a field; undefined means it has none. */
-function valueOf(field: FieldRef, song: Song, members: Membership, context: MatchContext): Value {
+export function valueOf(field: FieldRef, song: Song, members: Membership, context: MatchContext): Value {
   switch (field.kind) {
     case 'feature':
       return song.features?.[field.key];
@@ -125,24 +125,46 @@ function test(condition: Condition, value: Exclude<Value, undefined>, now: Date)
   }
 }
 
-/** Missing values never match, negated or not; only "empty" asks about them. */
+/**
+ * Missing values never match, negated or not; only "empty" asks about them, and "or untagged" lets a pill
+ * take them too (but not when the pill is excluded).
+ */
 function matches(condition: Condition, song: Song, members: Membership, context: MatchContext): boolean {
   const value = valueOf(condition.field, song, members, context);
   if (condition.op === 'empty') return (value === undefined) !== (condition.negate ?? false);
-  if (value === undefined) return false;
+  if (value === undefined) return !condition.negate && (condition.orUntagged ?? false);
   return test(condition, value, context.now) !== (condition.negate ?? false);
 }
 
-/**
- * The songs meeting every group, where meeting a group means meeting any condition in it.
- * One broken condition anywhere leaves nothing: rules are never silently dropped.
- */
-export function filterSongs(songIds: SongId[], rules: Condition[][], context: MatchContext): SongId[] {
-  if (rules.length === 0) return songIds;
-  if (rules.some((group) => group.some((condition) => isBroken(condition, context)))) return [];
+const rowBroken = (row: Condition[], context: MatchContext) => row.some((pill) => isBroken(pill, context));
+
+/** The songs meeting every pill of one row (no pills: all of them). A broken pill leaves nothing. */
+export function filterSongs(songIds: SongId[], row: Condition[], context: MatchContext): SongId[] {
+  if (row.length === 0) return songIds;
+  if (rowBroken(row, context)) return [];
   const members = membership(context.catalog);
   return songIds.filter((id) => {
     const song = context.catalog.songs[id];
-    return song !== undefined && rules.every((group) => group.some((c) => matches(c, song, members, context)));
+    return song !== undefined && row.every((pill) => matches(pill, song, members, context));
   });
 }
+
+/**
+ * The songs a playlist's rules pick: those meeting any row, where meeting a row means meeting all its pills.
+ * A row with no pills matches nothing, and a row with a broken pill matches nothing while the others keep working.
+ */
+export function matchRules(songIds: SongId[], rows: Condition[][], context: MatchContext): SongId[] {
+  const live = rows.filter((row) => row.length > 0 && !rowBroken(row, context));
+  if (live.length === 0) return [];
+  const members = membership(context.catalog);
+  return songIds.filter((id) => {
+    const song = context.catalog.songs[id];
+    return (
+      song !== undefined && live.some((row) => row.every((pill) => matches(pill, song, members, context)))
+    );
+  });
+}
+
+/** How many rows have a pill that points at something since deleted. */
+export const brokenRows = (rows: Condition[][], context: MatchContext): number =>
+  rows.filter((row) => rowBroken(row, context)).length;
