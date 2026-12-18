@@ -79,6 +79,13 @@ Minimal, rounded and Google-like:
 
 Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Analyze**, a sync status indicator and an account menu (sign out, download backup, restore from backup). The sketch's "Choose Source" control is dropped: every source is always included, and unwanted sources are removed.
 
+The top bar is fixed to the top of the window in a slightly darker shade than the page, so the tabs are always in reach.
+
+**View and edit pages.** Moods, Filters (custom properties) and Playlists each have two pages. Clicking a card opens the **view page**: the thing as it is used. An **Edit** button opens the **edit page**, where everything that defines it is changed, with a **Done** button back to the view. (+) goes straight to the edit page of the new item.
+- Mood view: name, the recipe in words, and every song ranked by fit. Edit: name, feature switches, a short "Best fits" preview, Delete.
+- Filter view: name, type, settings in words and, for a list, each choice with its song count. Edit: name, settings, add/rename/merge/delete choices, Delete.
+- Playlist view: name, description, the rules in words (one line per row, "or" between rows), the order, the song count, manual changes with Reset, and the ranked table where selected songs can be removed. Edit: name, description, the rule rows, the order, a preview of the first matching songs, Delete.
+
 ### Sign-in and onboarding (not in sketches)
 - **Sign-in screen**: "Continue with Google" and "Email me a sign-in link". Shown before anything else.
 - **First-run onboarding** (empty library): a short walkthrough of exporting playlists from Exportify as a zip, then an upload area. This matters because friends won't know Exportify.

@@ -14,7 +14,13 @@ export function TopBar() {
     <Box
       component="header"
       sx={{
-        position: 'relative',
+        position: 'sticky',
+        top: 0,
+        zIndex: (theme) => theme.zIndex.appBar,
+        bgcolor: 'background.banner',
+        borderBottom: 1,
+        borderColor: 'divider',
+        mb: 3,
         display: 'grid',
         gridTemplateColumns: { xs: '1fr', md: '1fr auto 1fr' },
         alignItems: 'center',

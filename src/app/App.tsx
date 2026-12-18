@@ -4,10 +4,13 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AnalyzePage } from '../features/analyze/AnalyzePage';
+import { PlaylistEditPage } from '../features/playlists/PlaylistEditPage';
 import { PlaylistPage } from '../features/playlists/PlaylistPage';
 import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
+import { MoodEditPage } from '../features/properties/MoodEditPage';
 import { MoodPage } from '../features/properties/MoodPage';
 import { PropertiesPage } from '../features/properties/PropertiesPage';
+import { PropertyEditPage } from '../features/properties/PropertyEditPage';
 import { PropertyPage } from '../features/properties/PropertyPage';
 import { SongBankPage } from '../features/songBank/SongBankPage';
 import { useAppSelector } from './store';
@@ -34,9 +37,12 @@ export function App() {
               <Route path="/" element={<SongBankPage />} />
               <Route path="/properties" element={<PropertiesPage />} />
               <Route path="/properties/moods/:moodId" element={<MoodPage />} />
+              <Route path="/properties/moods/:moodId/edit" element={<MoodEditPage />} />
               <Route path="/properties/:propertyId" element={<PropertyPage />} />
+              <Route path="/properties/:propertyId/edit" element={<PropertyEditPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />
               <Route path="/playlists/:playlistId" element={<PlaylistPage />} />
+              <Route path="/playlists/:playlistId/edit" element={<PlaylistEditPage />} />
               <Route path="/analyze" element={<AnalyzePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

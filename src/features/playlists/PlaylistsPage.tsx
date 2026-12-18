@@ -40,7 +40,7 @@ export function PlaylistsPage() {
       id = created.id;
       return created.user;
     });
-    if (!problem) void navigate(`/playlists/${id}`, { state: { isNew: true } });
+    if (!problem) void navigate(`/playlists/${id}/edit`, { state: { isNew: true } });
   };
 
   /** The Song Bank, showing only this source. */
