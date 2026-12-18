@@ -32,19 +32,18 @@ export function ImportExportCards({ onImportLibrary, onExportTags, onImportTags 
       help: 'Load the tags the AI assistant sends back.',
       onClick: onImportTags,
     },
-    { title: 'Export Playlists', help: 'Download a TuneMyMusic CSV to recreate playlists in Spotify.' },
   ];
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}>
       {cards.map((card) => (
         <Card key={card.title} sx={{ position: 'relative' }}>
-          <CardActionArea disabled={!card.onClick} onClick={card.onClick} sx={{ p: 2.5, height: '100%' }}>
-            <Typography sx={{ fontWeight: 700, pr: 3 }} color={card.onClick ? 'text.primary' : 'text.secondary'}>
+          <CardActionArea onClick={card.onClick} sx={{ p: 2.5, height: '100%' }}>
+            <Typography sx={{ fontWeight: 700, pr: 3 }}>
               {card.title}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {card.subtitle ?? 'Coming later'}
+              {card.subtitle}
             </Typography>
           </CardActionArea>
           <Tooltip title={card.help}>

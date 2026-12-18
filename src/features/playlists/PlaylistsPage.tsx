@@ -12,6 +12,7 @@ import { FormDialog } from '../../components/dialogs';
 import { removeSources } from '../../domain/importMerge';
 import { createPlaylist, sortedPlaylists } from '../../domain/playlists';
 import type { Source } from '../../domain/types';
+import { ExportPlaylistsDialog } from './ExportPlaylistsDialog';
 import { sourceRemoved } from '../../store/catalogSlice';
 import { selectPlaylistResults } from '../../store/selectors';
 import { filtersChanged } from '../../store/uiSlice';
@@ -27,6 +28,7 @@ export function PlaylistsPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [removing, setRemoving] = useState<Source | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const sources = Object.values(catalog.sources).sort((a, b) => a.name.localeCompare(b.name));
   const cards = sortedPlaylists(playlists);
@@ -84,6 +86,9 @@ export function PlaylistsPage() {
           <Button startIcon={<AddIcon />} onClick={addPlaylist}>
             New playlist
           </Button>
+          <Button onClick={() => setExporting(true)} disabled={cards.length === 0}>
+            Export playlists
+          </Button>
         </Box>
         {cards.length === 0 ? (
           <Typography color="text.secondary">
@@ -118,6 +123,7 @@ export function PlaylistsPage() {
         )}
       </section>
 
+      {exporting && <ExportPlaylistsDialog onClose={() => setExporting(false)} />}
       {removing && (
         <RemoveSourceDialog
           source={removing}
