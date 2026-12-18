@@ -1,6 +1,8 @@
 // Works out the songs of a smart playlist, in order. See SPEC §4 "Smart playlists".
 import { matchRules, membership, valueOf, type MatchContext } from './conditions';
-import type { FieldRef, SmartPlaylist, SongId } from './types';
+import { makeMetric } from './metric';
+import { smoothOrder } from './smoothOrder';
+import type { FieldRef, SmartPlaylist, Song, SongId, UserData } from './types';
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
@@ -42,16 +44,41 @@ const NEWEST_FIRST: FieldRef = { kind: 'meta', key: 'addedAt' };
 export const rulesPick = (playlist: SmartPlaylist, context: MatchContext): Set<SongId> =>
   new Set(matchRules(Object.keys(context.catalog.songs), playlist.rules, context));
 
+/** Why a smooth order cannot be used, or null. The playlist then falls back to newest first. */
+export function orderProblem(playlist: SmartPlaylist, user: UserData): 'missing measure' | 'no features' | null {
+  if (playlist.order.mode !== 'smooth') return null;
+  const measure = user.similarityMeasures[playlist.order.measureId];
+  if (!measure) return 'missing measure';
+  return makeMetric(measure.weights) ? null : 'no features';
+}
+
+// The smooth order of a big playlist takes a moment to work out, and the app asks again after every edit.
+// Each playlist keeps its last answer, which holds until its songs, the songs' data or the weights change.
+const smoothCache = new Map<string, { songs: Record<SongId, Song>; key: string; order: SongId[] }>();
+
+function smooth(playlist: SmartPlaylist, ids: SongId[], context: MatchContext, weights: SimilarityWeights): SongId[] {
+  const key = `${JSON.stringify(weights)}|${[...ids].sort().join('\n')}`;
+  const cached = smoothCache.get(playlist.id);
+  if (cached && cached.songs === context.catalog.songs && cached.key === key) return cached.order;
+  const songs = ids.flatMap((id) => context.catalog.songs[id] ?? []);
+  const order = smoothOrder(songs, weights);
+  smoothCache.set(playlist.id, { songs: context.catalog.songs, key, order });
+  return order;
+}
+
+type SimilarityWeights = UserData['similarityMeasures'][string]['weights'];
+
 /**
  * The rules' songs, minus `exclude`, plus `include` (when they are in the catalog), in the playlist's order.
- * Smooth ordering arrives in milestone 8; until then it falls back to newest first.
+ * A smooth order whose measure is gone, or uses no feature, falls back to newest first (see `orderProblem`).
  */
 export function evaluatePlaylist(playlist: SmartPlaylist, context: MatchContext, picked = rulesPick(playlist, context)): SongId[] {
   const excluded = new Set(playlist.exclude);
   const chosen = new Set([...picked].filter((id) => !excluded.has(id)));
   for (const id of playlist.include) if (id in context.catalog.songs) chosen.add(id);
   const ids = [...chosen];
-  return playlist.order.mode === 'sort'
-    ? sortIds(ids, playlist.order.by, playlist.order.dir, context)
-    : sortIds(ids, NEWEST_FIRST, 'desc', context);
+  if (playlist.order.mode === 'sort') return sortIds(ids, playlist.order.by, playlist.order.dir, context);
+  const measure = context.user.similarityMeasures[playlist.order.measureId];
+  if (!measure || orderProblem(playlist, context.user)) return sortIds(ids, NEWEST_FIRST, 'desc', context);
+  return smooth(playlist, ids, context, measure.weights);
 }

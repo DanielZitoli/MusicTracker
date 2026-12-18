@@ -83,6 +83,20 @@ describe('selectPlaylistResults', () => {
     expect(selectPlaylistResults(state([song('high', 0.9)], user))[id]?.brokenRows).toBe(1);
   });
 
+  test('puts a smooth playlist in the measure\'s order, and says when the measure cannot be used', () => {
+    const { user, id } = withPlaylist();
+    user.playlists[id]!.order = { mode: 'smooth', measureId: 'sim_smooth_flow' };
+    user.similarityMeasures = { sim_smooth_flow: { id: 'sim_smooth_flow', name: 'Flow', weights: { energy: 1 } } };
+    const songs = [song('a', 0.9), song('b', 0.6), song('c', 0.7), song('d', 0.95)];
+    const ok = selectPlaylistResults(state(songs, user))[id];
+    expect(ok?.orderProblem).toBeNull();
+    expect(ok?.songIds.join()).toSatisfy((got: string) => got === 'b,c,a,d' || got === 'd,a,c,b');
+    user.similarityMeasures = {};
+    const gone = selectPlaylistResults(state(songs, user))[id];
+    expect(gone?.orderProblem).toBe('missing measure');
+    expect(gone?.songIds).toHaveLength(4);
+  });
+
   test('gives the same result until something it depends on changes', () => {
     const { user, id } = withPlaylist();
     const first = state([song('high', 0.9)], user);

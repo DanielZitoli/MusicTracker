@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { emptyLibrary } from '../../src/domain/migrate';
-import { evaluatePlaylist } from '../../src/domain/playlistEngine';
+import { evaluatePlaylist, orderProblem } from '../../src/domain/playlistEngine';
 import type { MatchContext } from '../../src/domain/conditions';
 import type { AudioFeatures, Condition, SmartPlaylist, Song } from '../../src/domain/types';
 
@@ -93,8 +93,47 @@ describe('evaluatePlaylist', () => {
     expect(evaluatePlaylist(all, scored)).toEqual(['b', 'd', 'a', 'c']);
   });
 
-  test('smooth ordering is not built yet and falls back to newest first', () => {
-    const all = playlist({ rules: [], include: ['a', 'b', 'c', 'd'], order: { mode: 'smooth', measureId: 'x' } });
-    expect(evaluatePlaylist(all, context())).toEqual(['d', 'b', 'c', 'a']);
+  describe('smooth order', () => {
+    const withMeasure = (weights: Record<string, number>) => {
+      const ctx = context();
+      ctx.user.similarityMeasures = { m: { id: 'm', name: 'M', weights } };
+      return ctx;
+    };
+    const smoothAll = playlist({ rules: [], include: ['a', 'b', 'c', 'd'], order: { mode: 'smooth', measureId: 'm' } });
+
+    test('follows the measure, with songs that lack a value at the end', () => {
+      const order = evaluatePlaylist(smoothAll, withMeasure({ energy: 1 }));
+      // energies: a 0.2, d 0.6, b 0.9, and c has no features
+      expect(order.slice(0, 3)).toSatisfy((got: string[]) => got.join() === 'a,d,b' || got.join() === 'b,d,a');
+      expect(order[3]).toBe('c');
+    });
+
+    test('falls back to newest first when the measure is gone', () => {
+      expect(evaluatePlaylist(smoothAll, context())).toEqual(['d', 'b', 'c', 'a']);
+      expect(orderProblem(smoothAll, context().user)).toBe('missing measure');
+    });
+
+    test('falls back to newest first when the measure uses no feature', () => {
+      const ctx = withMeasure({});
+      expect(evaluatePlaylist(smoothAll, ctx)).toEqual(['d', 'b', 'c', 'a']);
+      expect(orderProblem(smoothAll, ctx.user)).toBe('no features');
+    });
+
+    test('has no problem for a sorted playlist or a working measure', () => {
+      expect(orderProblem(playlist(), context().user)).toBeNull();
+      expect(orderProblem(smoothAll, withMeasure({ energy: 1 }).user)).toBeNull();
+    });
+
+    test('works the order out again when the weights or the song data change', () => {
+      const ctx = withMeasure({ energy: 1 });
+      const first = evaluatePlaylist(smoothAll, ctx);
+      expect(evaluatePlaylist(smoothAll, ctx)).toEqual(first);
+      // b's energy drops from 0.9 to 0.1, so the line becomes b, a, d (or the reverse)
+      const changed = { ...ctx, catalog: { ...ctx.catalog, songs: { ...ctx.catalog.songs, b: song('b', 'banana', { features: features(0.1) }) } } };
+      expect(evaluatePlaylist(smoothAll, changed).slice(0, 3)).toSatisfy((got: string[]) => got.join() === 'b,a,d' || got.join() === 'd,a,b');
+      // with only the year weighed, the energies no longer matter: 1990 a, 2000 d, 2000 b
+      changed.user = { ...changed.user, similarityMeasures: { m: { id: 'm', name: 'M', weights: { year: 1 } } } };
+      expect(evaluatePlaylist(smoothAll, changed)).not.toEqual(evaluatePlaylist(smoothAll, withMeasure({ energy: 1 })));
+    });
   });
 });
