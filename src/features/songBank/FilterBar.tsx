@@ -7,18 +7,22 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Popover from '@mui/material/Popover';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store';
 import type { Condition } from '../../domain/types';
-import { filterChanged, filtersCleared } from '../../store/uiSlice';
+import { filtersChanged } from '../../store/uiSlice';
 import {
   filterFields,
+  isExcluded,
   pickedIn,
-  rangeGroup,
+  pillOf,
+  rangeCondition,
   rangeIn,
   summarize,
+  withPill,
   type FilterField,
 } from './filterFields';
 
@@ -27,42 +31,46 @@ const SHOWN = 100;
 
 const keyOf = (field: FilterField['field']) => JSON.stringify(field);
 
+/** The Song Bank's filter: one unsaved row of pills. */
 export function FilterBar() {
   const dispatch = useAppDispatch();
+  const filters = useAppSelector((state) => state.ui.songBankFilters);
+  return <FilterRow row={filters} onChange={(row) => dispatch(filtersChanged(row))} />;
+}
+
+/** A row of pills, one per field, that a song must all match. Used by the Song Bank and by playlist rules. */
+export function FilterRow({ row, onChange }: { row: Condition[]; onChange: (row: Condition[]) => void }) {
   const catalog = useAppSelector((state) => state.catalog);
   const user = useAppSelector((state) => state.user);
-  const filters = useAppSelector((state) => state.ui.songBankFilters);
   const { main, extra } = useMemo(() => filterFields(catalog, user), [catalog, user]);
   const [open, setOpen] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   const [adding, setAdding] = useState<HTMLElement | null>(null);
 
-  const groupOf = (field: FilterField) =>
-    filters.find((group) => group[0] && keyOf(group[0].field) === keyOf(field.field)) ?? [];
-  const shown = [...main, ...extra.filter((field) => groupOf(field).length > 0)];
+  const shown = [...main, ...extra.filter((field) => pillOf(row, field.field))];
   const current = [...main, ...extra].find((field) => keyOf(field.field) === open?.key);
-  const change = (field: FilterField, group: Condition[]) => dispatch(filterChanged({ field: field.field, group }));
+  const change = (field: FilterField, pill: Condition | null) => onChange(withPill(row, field.field, pill));
 
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
       {shown.map((field) => {
-        const group = groupOf(field);
+        const pill = pillOf(row, field.field);
         return (
           <Button
             key={keyOf(field.field)}
             size="small"
-            variant={group.length > 0 ? 'contained' : 'outlined'}
+            variant={pill ? 'contained' : 'outlined'}
             endIcon={<ArrowDropDownIcon />}
             onClick={(event) => setOpen({ key: keyOf(field.field), anchor: event.currentTarget })}
           >
-            {summarize(field, group)}
+            {summarize(field, pill)}
           </Button>
         );
       })}
       <Button size="small" startIcon={<AddIcon />} onClick={(event) => setAdding(event.currentTarget)}>
         Add filter
       </Button>
-      {filters.length > 0 && (
-        <Button size="small" onClick={() => dispatch(filtersCleared())}>
+      {row.length > 0 && (
+        <Button size="small" onClick={() => onChange([])}>
           Clear filters
         </Button>
       )}
@@ -90,13 +98,13 @@ export function FilterBar() {
           slotProps={{ paper: { variant: 'outlined', sx: { p: 2, width: 300 } } }}
         >
           {current.kind === 'choice' ? (
-            <ChoiceFilter field={current} group={groupOf(current)} onChange={(group) => change(current, group)} />
+            <ChoiceFilter field={current} pill={pillOf(row, current.field)} onChange={(pill) => change(current, pill)} />
           ) : (
             <RangeFilter
               field={current}
-              group={groupOf(current)}
-              onChange={(group) => {
-                change(current, group);
+              pill={pillOf(row, current.field)}
+              onChange={(pill) => {
+                change(current, pill);
                 setOpen(null);
               }}
             />
@@ -109,13 +117,23 @@ export function FilterBar() {
 
 interface FilterProps<T> {
   field: T;
-  group: Condition[];
-  onChange: (group: Condition[]) => void;
+  pill: Condition | undefined;
+  onChange: (pill: Condition | null) => void;
 }
 
-function ChoiceFilter({ field, group, onChange }: FilterProps<FilterField & { kind: 'choice' }>) {
+function ExcludeSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <FormControlLabel
+      label="Exclude these"
+      control={<Switch size="small" checked={checked} onChange={(_event, on) => onChange(on)} />}
+    />
+  );
+}
+
+function ChoiceFilter({ field, pill, onChange }: FilterProps<FilterField & { kind: 'choice' }>) {
   const [search, setSearch] = useState('');
-  const picked = pickedIn(group);
+  const picked = pickedIn(pill);
+  const excluded = isExcluded(pill);
   const wanted = search.trim().toLowerCase();
   const matching = field.choices.filter((choice) => choice.label.toLowerCase().includes(wanted));
 
@@ -144,7 +162,10 @@ function ChoiceFilter({ field, group, onChange }: FilterProps<FilterField & { ki
                 checked={picked.includes(choice.id)}
                 onChange={(_event, checked) =>
                   onChange(
-                    field.toGroup(checked ? [...picked, choice.id] : picked.filter((id) => id !== choice.id)),
+                    field.toCondition(
+                      checked ? [...picked, choice.id] : picked.filter((id) => id !== choice.id),
+                      excluded,
+                    ),
                   )
                 }
               />
@@ -157,18 +178,20 @@ function ChoiceFilter({ field, group, onChange }: FilterProps<FilterField & { ki
           {matching.length - SHOWN} more: search to find them.
         </Typography>
       )}
+      <ExcludeSwitch checked={excluded} onChange={(exclude) => onChange(field.toCondition(picked, exclude))} />
     </Box>
   );
 }
 
-function RangeFilter({ field, group, onChange }: FilterProps<FilterField & { kind: 'range' }>) {
-  const [range, setRange] = useState(() => rangeIn(group, field.scale));
+function RangeFilter({ field, pill, onChange }: FilterProps<FilterField & { kind: 'range' }>) {
+  const [range, setRange] = useState(() => rangeIn(pill, field.scale));
+  const [exclude, setExclude] = useState(isExcluded(pill));
   return (
     <Box
       component="form"
       onSubmit={(event) => {
         event.preventDefault();
-        onChange(rangeGroup(field.field, range, field.scale));
+        onChange(rangeCondition(field.field, range, field.scale, exclude));
       }}
     >
       <Typography sx={{ fontWeight: 700, mb: 1.5 }}>{field.label}</Typography>
@@ -198,8 +221,9 @@ function RangeFilter({ field, group, onChange }: FilterProps<FilterField & { kin
           }
         />
       )}
+      <ExcludeSwitch checked={exclude} onChange={setExclude} />
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1.5 }}>
-        <Button size="small" variant="text" onClick={() => onChange([])}>
+        <Button size="small" variant="text" onClick={() => onChange(null)}>
           Remove
         </Button>
         <Button size="small" type="submit" variant="contained">
