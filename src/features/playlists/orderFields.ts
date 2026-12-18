@@ -31,3 +31,10 @@ export function orderFields(user: UserData): OrderField[] {
       .map((def) => ({ label: def.name, field: { kind: 'property', id: def.id } as FieldRef })),
   ];
 }
+
+/** What to tell the user when a smooth order cannot be used, or null. */
+export function orderProblemText(problem: 'missing measure' | 'no features' | null): string | null {
+  if (problem === 'missing measure') return 'The measure this playlist was ordered by is gone. Choose another; until then songs show newest first.';
+  if (problem === 'no features') return 'This measure has every feature Off, so nothing can be compared. Songs show newest first.';
+  return null;
+}

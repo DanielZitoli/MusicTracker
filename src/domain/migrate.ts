@@ -1,4 +1,4 @@
-import { builtInProperties, GENRE_ID, starterMoods } from './builtins';
+import { builtInProperties, GENRE_ID, starterMeasures, starterMoods } from './builtins';
 import { librarySchema } from './schema';
 import { flattenTree, pathLabel, type Nodes } from './tree';
 import { SCHEMA_VERSION, type LibraryFile } from './types';
@@ -38,6 +38,12 @@ const steps: Record<number, Step> = {
   // 5 lets a condition carry "or untagged", and makes a playlist's rules rows that are OR'd. No playlists
   // existed before it, so no data changes.
   4: (library) => library,
+  // 6 adds the starter similarity measure to a library that has none, and a smooth order no longer has a start song.
+  5: (library) => {
+    const user = (library.user ?? {}) as { similarityMeasures?: object };
+    const has = Object.keys(user.similarityMeasures ?? {}).length > 0;
+    return { ...library, user: { ...user, similarityMeasures: has ? user.similarityMeasures : starterMeasures() } };
+  },
 };
 
 export class LibraryFormatError extends Error {}
@@ -46,7 +52,7 @@ export function emptyLibrary(): LibraryFile {
   return {
     schemaVersion: SCHEMA_VERSION,
     catalog: { songs: {}, artists: {}, sources: {} },
-    user: { properties: builtInProperties(), tags: {}, moods: starterMoods(), similarityMeasures: {}, playlists: {} },
+    user: { properties: builtInProperties(), tags: {}, moods: starterMoods(), similarityMeasures: starterMeasures(), playlists: {} },
   };
 }
 

@@ -2,7 +2,7 @@
 
 A local-first, single-page React app for tagging a Spotify library with genres, moods, languages and any custom property, then building smart playlists from those tags and exporting them back to Spotify.
 
-Local-first with cloud sync. Users sign in (required) and their library syncs to Supabase; IndexedDB holds a local working copy so the app is fast and works offline. (Accounts and sync are built in milestone 6; until then the app is local only.) All song data comes from files the user uploads. Built to be shared with friends: launch is when milestones 1–7 are done (see §10).
+Local-first with cloud sync. Users sign in (required) and their library syncs to Supabase; IndexedDB holds a local working copy so the app is fast and works offline. (Accounts and sync are built in milestone 8; until then the app is local only.) All song data comes from files the user uploads. Built to be shared with friends: launch is when milestones 1–9 are done (see §10).
 
 Hand-drawn layout sketches: `docs/sketches/MusicTrackerImages.pdf` (5 pages, described in §3).
 
@@ -29,7 +29,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 **Exportify CSV columns** (reference sample: `test/fixtures/Liked_Songs.csv`)
 - **Read:** Track URI, ISRC, Track Name, Album Name, Artist Name(s), Release Date, Duration (ms), Added At.
 - **Read (audio features):** Danceability, Energy, Key, Loudness, Mode, Speechiness, Acousticness, Instrumentalness, Liveness, Valence, Tempo, Time Signature.
-- **Shown** as table columns and filters: only Energy, Valence, Danceability, Tempo, Key and Mode. The others are imported and kept but not offered. Moods use only the shown features (decided at milestone 4). Whether similarity measures offer the hidden ones is decided at milestone 8.
+- **Shown** as table columns and filters: only Energy, Valence, Danceability, Tempo, Key and Mode. The others are imported and kept but not offered. Moods use only the shown features (decided at milestone 4). Similarity measures offer only the shown ones plus Year and Duration (decided at milestone 6).
 - **Ignored:** Popularity, Explicit, Added By, Genres, Record Label and anything else.
 - There are no Artist URI or Album URI columns.
 - Multiple artists are joined with `;` (names may contain commas, e.g. "Tyler, The Creator").
@@ -62,7 +62,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 | Local cache | IndexedDB via idb-keyval |
 | CSV / zip | PapaParse, JSZip |
 | Validation | zod (uploaded CSVs, LLM output, library file, data loaded from Supabase/IndexedDB) |
-| Charts | Undecided: Plotly vs react-three-fiber for the Analyze tab (see §11). `umap-js` in a Web Worker for similarity maps |
+| Charts | react-three-fiber (`three`, `@react-three/fiber`, `@react-three/drei`) for the Analyze tab, lazy-loaded (chosen at milestone 7 design; Plotly was the alternative) |
 | Tests | Vitest (+ React Testing Library where useful) |
 | Hosting | Cloudflare Pages: auto-deploy from `main`, preview URL per pull request |
 
@@ -110,7 +110,7 @@ The top bar is fixed to the top of the window in a slightly darker shade than th
   - **(+)** creates a mood named "New mood" ("New mood 2" if taken) with every feature Off and opens its page, with the name selected for typing. There is no separate save step: like every user change it is one undo step.
 - **Genres**: a tree editor inside one rounded container (e.g. R&B → Soul, Contemporary R&B, Bedroom R&B; Rock → Indie, …), with (+) to add nodes.
 - **Filters**: cards for other custom properties (e.g. Language), with (+) to create a new one. A card opens the property page.
-- **Similarity Measures** (below Filters, not in sketches; milestone 8): cards with name + weighted features, with (+).
+- **Similarity Measures** (below Filters, not in sketches; milestone 6): cards with the name and the weighted features in words, with (+). A card opens the measure's view page; (+) creates "New measure" ("New measure 2" if taken) and opens its edit page with the name selected. Cards are alphabetical.
 
 ### Property page (not in sketches), e.g. "Language"
 - Add, rename, merge and delete options, with song counts.
@@ -122,9 +122,12 @@ The top bar is fixed to the top of the window in a slightly darker shade than th
 - Always four rows, one per mood feature (Energy, Valence, Danceability, Mode), with no "Add feature" button. Each is Low / Off / High (Mode: Minor / Off / Major) and is Off in a new mood. A weight appears next to any row that is not Off: a small stepper of whole numbers from 1× to 5×, starting at 1×.
 - `<SongTable>` of every song ranked by mood score (e.g. Sparks 0.92, … 0.84), with the score as the first column after the title and the usual columns and sorting. A mood with every feature Off shows a hint to turn one on.
 
-### Similarity Measure detail page (not in sketches)
-- A weight per feature (Off by default).
-- Preview: pick a song and see a `<SongTable>` ranked by similarity to it, for tuning the weights.
+### Similarity Measure pages (not in sketches)
+Same view/edit pattern as moods (see §3, "View and edit pages").
+- **Features:** Energy, Valence, Danceability, Tempo, Key, Mode, Year and Duration, one row each. Each is **Off** or weighted by a stepper of whole numbers 1× to 5× (starts at 1× when turned on), as in moods. All Off in a new measure.
+- **View page:** the name, the weights in words ("Energy, Valence ×2, Tempo"), then a **song picker** ("Songs most like…") and a `<SongTable>` of every song ranked by similarity to the picked song, with the similarity (two decimals) as the first column after the title. The picked song itself is left out. Before a song is picked, or when every feature is Off, a hint says so. The picker defaults to nothing; the choice is not saved.
+- **Edit page:** the name (renamed in place, unique among measures), the feature rows, the same song picker with a short top-5 preview underneath (to tune weights and see the effect), a Done button back to the view page, and Delete with a confirmation that names the playlists using it (they fall back to Date Added, newest first, with a warning).
+- Songs missing a weighted value have no similarity and appear last, as "unknown".
 
 ### Tab 3: Playlists (sketch p.4)
 - **Sources**: cards for imported Exportify playlists with counts (e.g. "Liked Songs · 487", "Bangers · 49"), each with a remove action (§4 Sources). Clicking a card opens the Song Bank filtered to that source.
@@ -141,14 +144,19 @@ The top bar is fixed to the top of the window in a slightly darker shade than th
   - Row 1: [Genre is Rock/Indie *or* Rock/Alt] AND [Language is English] AND [Energy ≥ 0.3] AND NOT [Artist is Red Hot Chili Peppers]
   - Row 2 (OR): [Genre is Jazz] AND [Chill ≥ 0.7]
 - Under the rows, a line "Manual changes: 3 added, 2 removed" with a Reset button, shown when there are any (see Smart playlists).
-- Order by [Date Added]: any column and a direction, defaulting to Date Added, newest first. The `#` column and the exported rows follow it. (Smooth ordering arrives in milestone 8.)
+- **Order**, edit page: a switch between **Sort by** (any column and a direction, defaulting to Date Added, newest first) and **Smooth** (a similarity measure picker; the algorithm chooses the starting song). The `#` column and the exported rows follow the playlist's order. On the view page the order line reads "Smooth by Smooth flow"; clicking a table header sorts the view only, and a third click returns to the playlist's own order. A playlist set to Smooth when no measure exists asks you to make one.
 - `<SongTable>` of resulting songs in playlist order, with a `#` column.
 
 ### Tab 4: Analyze
-- 2D/3D scatter of songs, colourable by any property, mood, source, genre or artist.
-- Axes: any audio feature (default Energy / Valence / Danceability), or a UMAP projection of features + tags.
-- Click a point to see song details.
-- *Open question:* Plotly vs react-three-fiber (see §11). Decide before milestone 9.
+A scatter plot of the library, drawn with react-three-fiber (a custom scene, so the look matches the app).
+- **Songs:** the whole library, narrowed by a **Show** filter bar above the plot (the Song Bank's pills). Songs without a value on a chosen axis cannot be placed; a note says how many are hidden ("37 songs hidden: no audio features").
+- **Axes:** X, Y and an optional Z. Each can be Energy, Valence, Danceability, Tempo, Key, Mode (the shown features), Year, Duration, any mood score or any number property. Z is **Off** by default: Off is a flat 2D plot (pan and zoom); a Z axis makes it 3D (drag to orbit, scroll to zoom). Defaults: X Energy, Y Valence, Z Off, colour by Genre. The choices are remembered in this browser.
+- **Colour by:** nothing; a list property (one colour per choice); Genre (the top-level node); a yes/no property; a mood or number property (a gradient); source; or artist (the ten most common artists, the rest grey). A legend lists the colours; clicking an entry hides or shows that group. Songs with no value are grey.
+- **Axes and labels** are drawn by the app: tick marks with values, axis titles, and a light grid.
+- **Hover** shows title and artist. **Click** pins a side panel with the song's details (title, artists, album, year, tags, shown features, mood scores) and an "Open in Song Bank" link; the point is highlighted. Clicking empty space clears it.
+- Handles the whole library (5,000+ songs) smoothly: all points are drawn as one instanced mesh.
+- UMAP maps (similar songs close together) are left for later, since the axes would not be interpretable.
+- `three`, `@react-three/fiber` and `@react-three/drei` (orbit and pan controls, text) are loaded only when the Analyze tab opens.
 
 ---
 
@@ -352,7 +360,8 @@ interface SimilarityMeasure { id: MeasureId; name: string; weights: Weights }
 ```
 - `similarity(a, b) = 1 − distance(a, b, weights)`.
 - Used by smooth playlist ordering and the measure's preview.
-- **Starter measure** "Smooth flow": equal weights on energy, valence, danceability, acousticness, tempo and key; editable and deletable.
+- **Starter measure** "Smooth flow": equal weights on energy, valence, danceability, tempo and key; editable and deletable.
+- Weightable features: the shown ones plus `year` and `durationMs` (the §4 Distance table already defines their differences). Names are unique among measures.
 
 ### Smart playlists
 ```ts
@@ -363,7 +372,7 @@ interface SmartPlaylist {
   exclude: SongId[];                  // manual removals
   order:                              // final song sequence
     | { mode: 'sort';   by: FieldRef; dir: 'asc' | 'desc' }
-    | { mode: 'smooth'; measureId: MeasureId; startSongId?: SongId };   // milestone 8
+    | { mode: 'smooth'; measureId: MeasureId };   // milestone 6
 }
 
 type Condition = { field: FieldRef; negate?: boolean; orUntagged?: boolean } & (
@@ -404,12 +413,12 @@ type FieldRef =
 
 Evaluation order: rules → remove `exclude` → add `include` → apply `order`. There is no size limit.
 
-**Smooth ordering** finds a short path through the playlist's songs under a similarity measure: nearest neighbour from several starts, then 2-opt. `smoothOrder(songs: Song[], weights: Weights, startSongId?: SongId): SongId[]`.
+**Smooth ordering** finds a short path through the playlist's songs under a similarity measure: nearest neighbour from several starts, then 2-opt. `smoothOrder(songs: Song[], weights: Weights): SongId[]`.
 - Deterministic: input is sorted by ID first, so the same songs and weights give the same order.
 - Recomputed only when the member songs or weights change. The order is derived, never stored.
 - Songs missing a weighted value go at the end.
-- Runs on the main thread for a few hundred songs; move to a Web Worker if large playlists feel slow.
-- If the measure was deleted, keep the songs, order by Date Added and show a warning.
+- Must handle 5,000 songs in a couple of seconds: distances are computed on pre-scaled number arrays, not song objects, and the number of starts is reduced for large playlists. If it still blocks the page, move it to a Web Worker.
+- If the measure was deleted, or has every feature Off, keep the songs, order by Date Added, newest first, and show a warning.
 - Features describe whole tracks, so this matches overall feel, not one song's outro to the next one's intro.
 
 ---
@@ -428,7 +437,7 @@ Computed by memoized selectors from the stored data:
 `src/domain/` holds pure functions with no React or Redux imports, all unit-tested:
 - `evaluatePlaylist(playlist, library, now): SongId[]`
 - `distance(a, b, weights): number | null` and `scoreMood(mood, song): number | null`
-- `smoothOrder(songs, weights, startSongId?): SongId[]`
+- `smoothOrder(songs, weights): SongId[]`
 - tree helpers (`descendantsOf`, `pathOf`, `resolvePath("Rock > Indie")`)
 - `planImport(catalog, parsedSources)` and `mergeImport(catalog, parsedSources, choices, now): catalog` (the §6.1 preview and merge rules), plus `removeSources(catalog, ids)`
 
@@ -596,7 +605,7 @@ Requirements:
 ```
 src/
   app/          store.ts, theme.ts, routes.tsx, App.tsx
-  domain/       types.ts, schema.ts (zod), names.ts (derived IDs), features.ts, builtins.ts, ids.ts, tags.ts, properties.ts, conditions.ts (rule matching), distance.ts, playlistEngine.ts, moods.ts, smoothOrder.ts, tree.ts, importMerge.ts, migrate.ts
+  domain/       types.ts, schema.ts (zod), names.ts (derived IDs), features.ts, builtins.ts, ids.ts, tags.ts, properties.ts, conditions.ts (rule matching), distance.ts, metric.ts (song-to-song distance), playlistEngine.ts, moods.ts, measures.ts, smoothOrder.ts, tree.ts, importMerge.ts, migrate.ts
   io/           exportify.ts, tagCsv.ts, tagPrompt.ts, tuneMyMusic.ts, libraryFile.ts
   sync/         libraryStore.ts (interface), indexedDbCache.ts, supabaseStore.ts, auth.ts, syncMiddleware.ts
   store/        catalogSlice.ts, userSlice.ts (properties/tags/moods/similarityMeasures/playlists), undo.ts, uiSlice.ts, selectors.ts
@@ -610,7 +619,7 @@ test/fixtures/  small Exportify CSVs/zip, sample LLM output (including messy cas
 
 ## 10. Milestones
 
-Each milestone ends with typecheck, lint and tests passing, plus a manual check in the browser. Until milestone 6 there are no accounts: the library lives in one browser, and the backup file is the only copy elsewhere.
+Each milestone ends with typecheck, lint and tests passing, plus a manual check in the browser. Until milestone 8 there are no accounts: the library lives in one browser, and the backup file is the only copy elsewhere.
 
 1. **Foundation**
    - Vite + TS + MUI theme (Figtree) + Redux store + HashRouter with 4 tab routes.
@@ -636,24 +645,24 @@ Each milestone ends with typecheck, lint and tests passing, plus a manual check 
    - Playlist detail page with rule builder and order.
    - Include / exclude / reset actions on Song Bank selections.
    - TuneMyMusic CSV export (verify format first).
-6. **Accounts and sync**
+6. **Similarity measures and smooth ordering**
+   - Similarity Measures section on the Properties tab, view and edit pages with a "songs most like…" preview.
+   - `smoothOrder` and the Sort by / Smooth switch on playlists.
+   - Verify that TuneMyMusic keeps row order, or this has no effect in Spotify.
+7. **Analyze**
+   - Scatter plot with axis pickers (X, Y, optional Z), colour-by, a Show filter, hover and a click-to-pin details panel; lazy-loaded.
+   - *Done when:* the whole library plots smoothly in 2D and 3D and a point opens its details.
+8. **Accounts and sync**
    - Supabase project (created by the user), `libraries` table and row-level security as SQL migrations.
    - Sign-in screen (Google + email magic link, PKCE); sign-out.
    - Supabase `LibraryStore`: separate catalog/user uploads, last save wins, sync status, unsynced-changes warning.
    - Move the library already saved in the browser (before accounts existed) into the first account that signs in there.
    - Deploy to Cloudflare Pages; register its URL as a Supabase redirect URL.
    - *Done when:* a library imported on one browser appears after signing in on another, and edits made offline upload on reconnect.
-7. **Launch for friends**
+9. **Launch for friends**
    - First-run onboarding (how to use Exportify) and (?) help content.
    - Separate dev and prod Supabase projects; keep-awake ping for prod.
    - Final check in Chrome, Safari and Firefox.
-8. **Similarity measures and smooth ordering** (first after launch)
-   - Similarity Measures section and detail page on the Properties tab.
-   - `smoothOrder` and the "smooth" order option on playlists.
-   - Verify that TuneMyMusic keeps row order, or this has no effect in Spotify.
-9. **Analyze** (after launch)
-   - 2D/3D view with colour-by and axis pickers, lazy-loaded (library decided before starting; see §11).
-   - UMAP view in a worker.
 10. **Album art** (optional, last)
    - Look up covers by ISRC via MusicBrainz / Cover Art Archive and store the image link in the catalog as an enrichment step; thumbnails in `<SongTable>`.
    - Verify rate limits, required client identification and browser access first.
@@ -662,6 +671,5 @@ Each milestone ends with typecheck, lint and tests passing, plus a manual check 
 
 ## 11. Open questions
 
-- Analyze tab: Plotly (a chart: axes, hover, legends built in) vs react-three-fiber (a custom 3D scene: full visual control, but axes, labels, hover and legends built by hand). Decide before milestone 9.
 - Exact TuneMyMusic CSV columns (see §1).
 - Later: direct Spotify Web API sync to update playlists in place instead of duplicating them via TuneMyMusic.

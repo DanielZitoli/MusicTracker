@@ -2,7 +2,7 @@ import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '../app/store';
 import { brokenRows } from '../domain/conditions';
 import { scoreMood } from '../domain/distance';
-import { evaluatePlaylist, rulesPick } from '../domain/playlistEngine';
+import { evaluatePlaylist, orderProblem, rulesPick } from '../domain/playlistEngine';
 import type { MoodId, PlaylistId, SongId } from '../domain/types';
 
 export const selectCatalog = (state: RootState) => state.catalog;
@@ -43,6 +43,8 @@ export interface PlaylistResult {
   byRules: ReadonlySet<SongId>;
   /** Rows with a pill that points at something since deleted. */
   brokenRows: number;
+  /** A smooth order that cannot be used (its measure is gone, or uses no feature), so newest first is shown. */
+  orderProblem: ReturnType<typeof orderProblem>;
 }
 
 /** Every playlist's songs. Never stored: worked out again when a rule, a tag, a mood or the songs change. */
@@ -62,6 +64,7 @@ export const selectPlaylistResults = createSelector(
         songIds: evaluatePlaylist(playlist, context, byRules),
         byRules,
         brokenRows: brokenRows(playlist.rules, context),
+        orderProblem: orderProblem(playlist, user),
       };
     }
     return results;

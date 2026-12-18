@@ -114,7 +114,7 @@ const conditionSchema = z.discriminatedUnion('op', [
 
 const orderSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('sort'), by: fieldRefSchema, dir: z.enum(['asc', 'desc']) }),
-  z.object({ mode: z.literal('smooth'), measureId: id, startSongId: songId.optional() }),
+  z.object({ mode: z.literal('smooth'), measureId: id }),
 ]);
 
 const playlistSchema = z.object({

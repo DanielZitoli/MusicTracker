@@ -13,7 +13,7 @@ React SPA for tagging a Spotify library (imported from Exportify CSVs) with genr
 - PapaParse, JSZip, zod; idb-keyval for the IndexedDB cache
 - Vitest
 - Hosting: Cloudflare Pages
-- Analyze tab visualization library: undecided (see `docs/SPEC.md` §11)
+- Analyze tab: react-three-fiber (`three`, `@react-three/fiber`, `@react-three/drei`), lazy-loaded
 
 ## Commands
 - `npm run dev`: dev server
@@ -40,7 +40,7 @@ React SPA for tagging a Spotify library (imported from Exportify CSVs) with genr
 ## Folder layout
 ```
 src/app/         store, theme, routes, App
-src/domain/      types, zod schemas, features, distance, playlistEngine, moods, smoothOrder, tree, importMerge, migrate
+src/domain/      types, zod schemas, features, distance, metric, playlistEngine, moods, measures, smoothOrder, tree, importMerge, migrate
 src/io/          exportify, tagCsv, tagPrompt, tuneMyMusic, libraryFile
 src/sync/        LibraryStore interface, IndexedDB cache, Supabase store, auth
 src/store/       slices, undo, selectors

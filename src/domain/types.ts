@@ -12,7 +12,7 @@ export type MoodId = string;
 export type MeasureId = string;
 export type PlaylistId = string;
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export interface LibraryFile {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -148,7 +148,7 @@ export interface SmartPlaylist {
 
 export type PlaylistOrder =
   | { mode: 'sort'; by: FieldRef; dir: 'asc' | 'desc' }
-  | { mode: 'smooth'; measureId: MeasureId; startSongId?: SongId };
+  | { mode: 'smooth'; measureId: MeasureId };
 
 /** `orUntagged`: a song with no value also matches (no effect when `negate` is set). */
 export type Condition = { field: FieldRef; negate?: boolean; orUntagged?: boolean } & (

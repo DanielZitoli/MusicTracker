@@ -52,6 +52,19 @@ export const POSITION_COLUMN: SongColumn = {
   value: (row) => row.position + 1,
 };
 
+/** A 0..1 score per song supplied by the page (similarity to a picked song). Songs without one show a dash and sort last. */
+export function scoreColumn(label: string, scores: Map<SongId, number | null>): SongColumn {
+  return {
+    key: 'score',
+    label,
+    width: 140,
+    numeric: true,
+    bar: true,
+    value: (row) => scores.get(row.id) ?? undefined,
+    format: (value) => Number(value).toFixed(2),
+  };
+}
+
 export const SONG_COLUMNS: SongColumn[] = [
   { key: 'title', label: 'Title', width: 240, value: (row) => row.song.title },
   { key: 'artist', label: 'Artist', width: 200, value: (row) => row.artist || undefined },

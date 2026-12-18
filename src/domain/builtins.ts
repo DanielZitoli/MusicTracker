@@ -1,4 +1,4 @@
-import type { MoodDef, MoodId, Option, PropertyDef, PropertyId, TreeNode, UserData } from './types';
+import type { MeasureId, MoodDef, MoodId, Option, PropertyDef, PropertyId, SimilarityMeasure, TreeNode, UserData } from './types';
 
 export const GENRE_ID = 'prop_genre';
 export const LANGUAGE_ID = 'prop_language';
@@ -39,6 +39,17 @@ export function starterMoods(): Record<MoodId, MoodDef> {
   return {
     mood_chill: { id: 'mood_chill', name: 'Chill', target: { energy: 0, danceability: 0 }, weights: { energy: 1, danceability: 2 } },
     mood_hype: { id: 'mood_hype', name: 'Hype', target: { energy: 1, danceability: 1 }, weights: { energy: 1, danceability: 1 } },
+  };
+}
+
+/** A new library starts with this one. It can be edited and deleted like any measure. */
+export function starterMeasures(): Record<MeasureId, SimilarityMeasure> {
+  return {
+    sim_smooth_flow: {
+      id: 'sim_smooth_flow',
+      name: 'Smooth flow',
+      weights: { energy: 1, valence: 1, danceability: 1, tempo: 1, key: 1 },
+    },
   };
 }
 

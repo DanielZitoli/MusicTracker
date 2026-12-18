@@ -7,6 +7,8 @@ import { AnalyzePage } from '../features/analyze/AnalyzePage';
 import { PlaylistEditPage } from '../features/playlists/PlaylistEditPage';
 import { PlaylistPage } from '../features/playlists/PlaylistPage';
 import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
+import { MeasureEditPage } from '../features/properties/MeasureEditPage';
+import { MeasurePage } from '../features/properties/MeasurePage';
 import { MoodEditPage } from '../features/properties/MoodEditPage';
 import { MoodPage } from '../features/properties/MoodPage';
 import { PropertiesPage } from '../features/properties/PropertiesPage';
@@ -38,6 +40,8 @@ export function App() {
               <Route path="/properties" element={<PropertiesPage />} />
               <Route path="/properties/moods/:moodId" element={<MoodPage />} />
               <Route path="/properties/moods/:moodId/edit" element={<MoodEditPage />} />
+              <Route path="/properties/measures/:measureId" element={<MeasurePage />} />
+              <Route path="/properties/measures/:measureId/edit" element={<MeasureEditPage />} />
               <Route path="/properties/:propertyId" element={<PropertyPage />} />
               <Route path="/properties/:propertyId/edit" element={<PropertyEditPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />
