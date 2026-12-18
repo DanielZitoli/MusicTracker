@@ -18,12 +18,14 @@ import { EditableTitle } from '../../components/EditableTitle';
 import { FormDialog } from '../../components/dialogs';
 import { SongPreview } from '../../components/SongPreview';
 import { isBroken } from '../../domain/conditions';
+import { sortedMeasures } from '../../domain/measures';
 import {
   addRow,
   deletePlaylist,
   removeRow,
   renamePlaylist,
   setDescription,
+  DEFAULT_ORDER,
   setOrder,
   setRow,
 } from '../../domain/playlists';
@@ -31,7 +33,7 @@ import type { SmartPlaylist } from '../../domain/types';
 import { selectPlaylistResults } from '../../store/selectors';
 import { useEditUser } from '../../store/useEditUser';
 import { FilterRow } from '../songBank/FilterBar';
-import { orderFields } from './orderFields';
+import { orderFields, orderProblemText } from './orderFields';
 
 export function PlaylistEditPage() {
   const { playlistId } = useParams();
@@ -55,6 +57,10 @@ function PlaylistEditor({ playlist }: { playlist: SmartPlaylist }) {
   const songIds = result?.songIds ?? [];
   const brokenRows = result?.brokenRows ?? 0;
   const orders = useMemo(() => orderFields(user), [user]);
+  const measures = sortedMeasures(user.similarityMeasures);
+  const firstMeasure = measures[0];
+  const smoothId = playlist.order.mode === 'smooth' ? playlist.order.measureId : '';
+  const orderWarning = orderProblemText(result?.orderProblem ?? null);
   const order = playlist.order.mode === 'sort' ? playlist.order : null;
 
   return (
@@ -128,6 +134,23 @@ function PlaylistEditor({ playlist }: { playlist: SmartPlaylist }) {
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
         <Typography sx={{ fontWeight: 700 }}>Order</Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          aria-label="Order mode"
+          value={playlist.order.mode}
+          onChange={(_event, mode: 'sort' | 'smooth' | null) => {
+            if (mode === 'sort') change('Reordered', (u) => setOrder(u, playlist.id, DEFAULT_ORDER));
+            if (mode === 'smooth' && firstMeasure) {
+              change('Reordered', (u) => setOrder(u, playlist.id, { mode: 'smooth', measureId: firstMeasure.id }));
+            }
+          }}
+        >
+          <ToggleButton value="sort">Sort by</ToggleButton>
+          <ToggleButton value="smooth" disabled={!firstMeasure}>
+            Smooth
+          </ToggleButton>
+        </ToggleButtonGroup>
         {order && (
           <>
             <TextField
@@ -162,7 +185,31 @@ function PlaylistEditor({ playlist }: { playlist: SmartPlaylist }) {
             </ToggleButtonGroup>
           </>
         )}
+        {playlist.order.mode === 'smooth' && (
+          <TextField
+            select
+            size="small"
+            label="Measure"
+            value={measures.some((measure) => measure.id === smoothId) ? smoothId : ''}
+            onChange={(event) =>
+              change('Reordered', (u) => setOrder(u, playlist.id, { mode: 'smooth', measureId: event.target.value }))
+            }
+            sx={{ minWidth: 200 }}
+          >
+            {measures.map((measure) => (
+              <MenuItem key={measure.id} value={measure.id}>
+                {measure.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+        {!firstMeasure && (
+          <Typography variant="body2" color="text.secondary">
+            Make a similarity measure on the Properties tab to order songs smoothly.
+          </Typography>
+        )}
       </Box>
+      {orderWarning && <Typography color="error">{orderWarning}</Typography>}
 
       <Box>
         <Typography sx={{ fontWeight: 700, mb: 1 }}>{songIds.length.toLocaleString()} songs match</Typography>

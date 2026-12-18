@@ -13,7 +13,7 @@ import type { SmartPlaylist, SongId } from '../../domain/types';
 import { selectPlaylistResults } from '../../store/selectors';
 import { useEditUser } from '../../store/useEditUser';
 import { describeRules } from './describeRules';
-import { orderFields } from './orderFields';
+import { orderFields, orderProblemText } from './orderFields';
 
 const DEFAULT_COLUMNS = ['position', 'title', 'artist', 'album', 'dateAdded', 'energy'];
 
@@ -37,11 +37,12 @@ function PlaylistView({ playlist }: { playlist: SmartPlaylist }) {
   const added = useMemo(() => new Set(playlist.include), [playlist.include]);
   const songIds = result?.songIds ?? [];
   const brokenRows = result?.brokenRows ?? 0;
-  const { order: sorted } = playlist;
+  const { order: chosen } = playlist;
   const order =
-    sorted.mode === 'sort'
-      ? `${orderFields(user).find((option) => JSON.stringify(option.field) === JSON.stringify(sorted.by))?.label ?? 'Date Added'}, ${sorted.dir === 'asc' ? 'ascending' : 'descending'}`
-      : 'Smooth'; 
+    chosen.mode === 'sort'
+      ? `${orderFields(user).find((option) => JSON.stringify(option.field) === JSON.stringify(chosen.by))?.label ?? 'Date Added'}, ${chosen.dir === 'asc' ? 'ascending' : 'descending'}`
+      : `Smooth by ${user.similarityMeasures[chosen.measureId]?.name ?? '(deleted measure)'}`;
+  const orderWarning = orderProblemText(result?.orderProblem ?? null);
 
   return (
     <Stack spacing={3}>
@@ -84,6 +85,11 @@ function PlaylistView({ playlist }: { playlist: SmartPlaylist }) {
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
           Order: {order}
         </Typography>
+        {orderWarning && (
+          <Typography color="error" sx={{ mt: 0.5 }}>
+            {orderWarning} Edit the playlist to fix it.
+          </Typography>
+        )}
       </Card>
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
