@@ -3,7 +3,8 @@ import type { RootState } from '../../src/app/store';
 import { emptyLibrary } from '../../src/domain/migrate';
 import { setFeatureState } from '../../src/domain/moods';
 import type { Song } from '../../src/domain/types';
-import { selectMoodScores } from '../../src/store/selectors';
+import { createPlaylist, setRow } from '../../src/domain/playlists';
+import { selectMoodScores, selectPlaylistResults } from '../../src/store/selectors';
 
 const song = (id: string, energy: number | null): Song => ({
   id,
@@ -57,5 +58,49 @@ describe('selectMoodScores', () => {
     const scores = selectMoodScores(state(songs, user));
     expect((performance.now() - started) / 1000).toBeLessThan(2);
     expect(scores.mood_0?.size).toBe(5000);
+  });
+});
+
+describe('selectPlaylistResults', () => {
+  const withPlaylist = () => {
+    const { user, id } = createPlaylist(emptyLibrary().user);
+    const energy = { field: { kind: 'feature', key: 'energy' }, op: 'gte', value: 0.5 } as const;
+    return { id, user: setRow(user, id, 0, [energy]) };
+  };
+
+  test('gives each playlist its songs in order, and the songs its rules pick alone', () => {
+    const { user, id } = withPlaylist();
+    user.playlists[id]!.include = ['low'];
+    const results = selectPlaylistResults(state([song('low', 0.1), song('high', 0.9), song('none', null)], user));
+    expect(results[id]?.songIds.sort()).toEqual(['high', 'low']);
+    expect([...results[id]!.byRules]).toEqual(['high']);
+    expect(results[id]?.brokenRows).toBe(0);
+  });
+
+  test('counts a row with a pill that points at something deleted', () => {
+    const { user, id } = withPlaylist();
+    user.playlists[id]!.rules.push([{ field: { kind: 'mood', id: 'mood_gone' }, op: 'gte', value: 0.5 }]);
+    expect(selectPlaylistResults(state([song('high', 0.9)], user))[id]?.brokenRows).toBe(1);
+  });
+
+  test('gives the same result until something it depends on changes', () => {
+    const { user, id } = withPlaylist();
+    const first = state([song('high', 0.9)], user);
+    const result = selectPlaylistResults(first);
+    expect(selectPlaylistResults({ ...first })).toBe(result);
+    expect(selectPlaylistResults({ ...first, user: setRow(user, id, 0, []) })).not.toBe(result);
+  });
+
+  test('works out 20 playlists over 5,000 songs without noticeable delay', () => {
+    let { user } = withPlaylist();
+    for (let i = 0; i < 19; i++) user = createPlaylist(user).user;
+    for (const playlist of Object.values(user.playlists)) {
+      playlist.rules = [[{ field: { kind: 'feature', key: 'energy' }, op: 'gte', value: 0.5 }]];
+    }
+    const songs = Array.from({ length: 5000 }, (_, i) => song(`s${i}`, (i % 100) / 100));
+    const started = performance.now();
+    const results = selectPlaylistResults(state(songs, user));
+    expect((performance.now() - started) / 1000).toBeLessThan(2);
+    expect(Object.keys(results)).toHaveLength(20);
   });
 });
