@@ -10,6 +10,7 @@ import { Link, useNavigate } from 'react-router';
 import { useAppSelector } from '../../app/store';
 import { TreeEditor } from '../../components/TreeEditor';
 import { GENRE_ID } from '../../domain/builtins';
+import { createMeasure, measureWords, sortedMeasures } from '../../domain/measures';
 import { createMood, moodRecipe, sortedMoods } from '../../domain/moods';
 import type { PropertyDef } from '../../domain/types';
 import { selectSongIds } from '../../store/selectors';
@@ -30,7 +31,9 @@ export function PropertiesPage() {
   const cards = Object.values(properties)
     .filter((def) => def.id !== GENRE_ID)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const measures = useAppSelector((state) => state.user.similarityMeasures);
   const moodCards = sortedMoods(moods);
+  const measureCards = sortedMeasures(measures);
   const addMood = () => {
     let id = '';
     const problem = edit('Added a mood', (user) => {
@@ -39,6 +42,15 @@ export function PropertiesPage() {
       return created.user;
     });
     if (!problem) void navigate(`/properties/moods/${id}/edit`, { state: { isNew: true } });
+  };
+  const addMeasure = () => {
+    let id = '';
+    const problem = edit('Added a measure', (user) => {
+      const created = createMeasure(user);
+      id = created.id;
+      return created.user;
+    });
+    if (!problem) void navigate(`/properties/measures/${id}/edit`, { state: { isNew: true } });
   };
   const tagged = (def: PropertyDef) => songIds.filter((id) => tags[id]?.[def.id] !== undefined).length;
 
@@ -100,6 +112,32 @@ export function PropertiesPage() {
             </Card>
           ))}
         </Box>
+      </section>
+
+      <section>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+          <Typography variant="h2">Similarity Measures</Typography>
+          <Button startIcon={<AddIcon />} onClick={addMeasure}>
+            New measure
+          </Button>
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 2 }}>
+          {measureCards.map((measure) => (
+            <Card key={measure.id}>
+              <CardActionArea component={Link} to={`/properties/measures/${measure.id}`} sx={{ p: 2.5, height: '100%' }}>
+                <Typography sx={{ fontWeight: 700 }}>{measure.name}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {measureWords(measure)}
+                </Typography>
+              </CardActionArea>
+            </Card>
+          ))}
+        </Box>
+        {measureCards.length === 0 && (
+          <Typography color="text.secondary">
+            A measure says what makes two songs alike, so a playlist can be ordered to flow from one song to the next.
+          </Typography>
+        )}
       </section>
 
       {adding && (

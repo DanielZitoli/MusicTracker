@@ -35,7 +35,7 @@ import { tableViewChanged } from '../../store/uiSlice';
 import type { TableViewState } from '../../sync/deviceSettings';
 import { TagEditor } from '../TagEditor';
 import { ColumnChooser } from './ColumnChooser';
-import { allColumns, POSITION_COLUMN, resolveView, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
+import { allColumns, POSITION_COLUMN, resolveView, scoreColumn, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
 
 const ROW_HEIGHT = 44;
 const CHECKBOX_WIDTH = 56;
@@ -82,6 +82,8 @@ export interface SongTableProps {
   showPosition?: boolean;
   /** Songs to mark with a small "Added" tag beside the title. */
   markedIds?: ReadonlySet<SongId>;
+  /** Adds a score column (e.g. similarity to a song), the first after the title when it is in `defaultColumns` as "score". */
+  scores?: { label: string; values: Map<SongId, number | null> };
 }
 
 /** Ignores case and accents, so "cancao" finds "Canção". */
@@ -97,6 +99,7 @@ export function SongTable({
   onSelectionChange,
   showPosition,
   markedIds,
+  scores,
 }: SongTableProps) {
   const dispatch = useAppDispatch();
   const songs = useAppSelector((state) => state.catalog.songs);
@@ -138,8 +141,12 @@ export function SongTable({
   /** The row ticked last: shift-click reaches from here. */
   const lastClicked = useRef<SongId | null>(null);
   const columns = useMemo(
-    () => [...(showPosition ? [POSITION_COLUMN] : []), ...allColumns(properties, moods, moodScores)],
-    [showPosition, properties, moods, moodScores],
+    () => [
+      ...(showPosition ? [POSITION_COLUMN] : []),
+      ...(scores ? [scoreColumn(scores.label, scores.values)] : []),
+      ...allColumns(properties, moods, moodScores),
+    ],
+    [showPosition, scores, properties, moods, moodScores],
   );
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
