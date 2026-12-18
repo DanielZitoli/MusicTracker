@@ -1,4 +1,4 @@
-import type { FeatureKey, MoodFeature } from './types';
+import type { FeatureKey, MetricFeature, MoodFeature } from './types';
 
 export interface FeatureInfo {
   label: string;
@@ -28,3 +28,12 @@ export const SHOWN_FEATURES: readonly FeatureKey[] = ['energy', 'valence', 'danc
 
 /** Only shown features with two meaningful extremes. */
 export const MOOD_FEATURES: readonly MoodFeature[] = ['energy', 'valence', 'danceability', 'mode'];
+
+/** What a similarity measure can weigh: the shown features, plus year and duration. */
+export const MEASURE_FEATURES: readonly MetricFeature[] = [...SHOWN_FEATURES, 'year', 'durationMs'];
+
+export const METRIC_LABELS: Record<MetricFeature, string> = {
+  ...Object.fromEntries(FEATURE_KEYS.map((key) => [key, FEATURES[key].label])),
+  year: 'Year',
+  durationMs: 'Duration',
+} as Record<MetricFeature, string>;
