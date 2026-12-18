@@ -64,7 +64,7 @@ describe('migrate', () => {
     old.schemaVersion = 1;
     old.user.properties = {};
     const library = migrate(old);
-    expect(library.schemaVersion).toBe(4);
+    expect(library.schemaVersion).toBe(5);
     expect(library.user.properties).toEqual(emptyLibrary().user.properties);
     expect(Object.keys(library.user.properties)).toEqual(['prop_genre', 'prop_language']);
   });

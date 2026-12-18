@@ -13,7 +13,8 @@ export interface Choice {
 }
 
 export type FilterField = { label: string; field: FieldRef } & (
-  | { kind: 'choice'; choices: Choice[]; toGroup: (picked: string[]) => Condition[] }
+  /** `toCondition` turns the picks into one pill, or null when nothing is picked. */
+  | { kind: 'choice'; choices: Choice[]; toCondition: (picked: string[], exclude: boolean) => Condition | null }
   /** `scale` turns what is typed into what is stored (minutes into milliseconds). */
   | { kind: 'range'; scale: number; allowUntagged: boolean }
 );
@@ -28,20 +29,36 @@ const CATEGORIES: Record<string, Choice[]> = {
   ],
 };
 
-function anyOf(field: FieldRef, values: (string | number)[], untagged = false): Condition[] {
-  const group: Condition[] = [];
-  if (values.length > 0) group.push({ field, op: 'anyOf', values });
-  if (untagged) group.push({ field, op: 'empty' });
-  return group;
+/** One pill: the picked values, "or untagged", and whether it is excluded. */
+function anyOf(field: FieldRef, values: (string | number)[], picked: string[], exclude: boolean): Condition | null {
+  const untagged = picked.includes(UNTAGGED);
+  const flags = { ...(exclude ? { negate: true } : {}) };
+  if (values.length === 0) return untagged ? { field, op: 'empty', ...flags } : null;
+  return { field, op: 'anyOf', values, ...flags, ...(untagged && !exclude ? { orUntagged: true } : {}) };
 }
 
-/** The picks a group stands for. */
-export function pickedIn(group: Condition[]): string[] {
-  return group.flatMap((condition) => {
-    if (condition.op === 'anyOf') return condition.values.map(String);
-    if (condition.op === 'equals') return String(condition.value);
-    return condition.op === 'empty' ? UNTAGGED : [];
-  });
+/** The picks a pill stands for. */
+export function pickedIn(pill: Condition | undefined): string[] {
+  if (!pill) return [];
+  const untagged = pill.op === 'empty' || pill.orUntagged ? [UNTAGGED] : [];
+  if (pill.op === 'anyOf') return [...pill.values.map(String), ...untagged];
+  if (pill.op === 'equals') return [String(pill.value), ...untagged];
+  return untagged;
+}
+
+export const isExcluded = (pill: Condition | undefined) => pill?.negate === true;
+
+const sameField = (a: FieldRef, b: FieldRef) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The pill a row has for a field. */
+export const pillOf = (row: Condition[], field: FieldRef): Condition | undefined =>
+  row.find((pill) => sameField(pill.field, field));
+
+/** The row with this field's pill replaced; null removes it. */
+export function withPill(row: Condition[], field: FieldRef, pill: Condition | null): Condition[] {
+  const index = row.findIndex((other) => sameField(other.field, field));
+  if (!pill) return index >= 0 ? row.filter((_, i) => i !== index) : row;
+  return index >= 0 ? row.map((other, i) => (i === index ? pill : other)) : [...row, pill];
 }
 
 /** `main` fields are always on the bar; `extra` ones are added when wanted. */
@@ -60,18 +77,23 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
         ...base,
         kind: 'choice',
         choices: [{ id: 'true', label: 'Yes' }, { id: 'false', label: 'No' }, untagged],
-        toGroup: (picked) =>
-          picked.map((id) =>
-            id === UNTAGGED ? { field, op: 'empty' } : { field, op: 'equals', value: id === 'true' },
-          ),
+        toCondition: (picked, exclude) => {
+          const untagged = picked.includes(UNTAGGED);
+          const answers = picked.filter((id) => id !== UNTAGGED);
+          const flags = exclude ? { negate: true } : {};
+          // Yes and No together mean "any answer", which is the opposite of untagged.
+          if (answers.length === 2) return untagged ? null : { field, op: 'empty', negate: !exclude };
+          const [answer] = answers;
+          if (answer === undefined) return untagged ? { field, op: 'empty', ...flags } : null;
+          return { field, op: 'equals', value: answer === 'true', ...flags, ...(untagged && !exclude ? { orUntagged: true } : {}) };
+        },
       });
     } else {
       main.push({
         ...base,
         kind: 'choice',
         choices: [untagged, ...valueChoices(def)],
-        toGroup: (picked) =>
-          anyOf(field, picked.filter((id) => id !== UNTAGGED), picked.includes(UNTAGGED)),
+        toCondition: (picked, exclude) => anyOf(field, picked.filter((id) => id !== UNTAGGED), picked, exclude),
       });
     }
   }
@@ -97,7 +119,7 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
       choices: items
         .map((item) => ({ id: item.id, label: item.name }))
         .sort((a, b) => rank(b.id) - rank(a.id) || a.label.localeCompare(b.label)),
-      toGroup: (picked) => anyOf(field, picked),
+      toCondition: (picked, exclude) => anyOf(field, picked, picked, exclude),
     });
   };
   listed('source', 'Source', Object.values(catalog.sources));
@@ -109,7 +131,7 @@ export function filterFields(catalog: Catalog, user: UserData): { main: FilterFi
     const choices = CATEGORIES[key];
     extra.push(
       choices
-        ? { ...base, kind: 'choice', choices, toGroup: (picked) => anyOf(field, picked.map(Number)) }
+        ? { ...base, kind: 'choice', choices, toCondition: (picked, exclude) => anyOf(field, picked.map(Number), picked, exclude) }
         : { ...base, kind: 'range', scale: 1, allowUntagged: false },
     );
   }
@@ -130,37 +152,37 @@ export interface Range {
   untagged: boolean;
 }
 
-export function rangeIn(group: Condition[], scale: number): Range {
+export function rangeIn(pill: Condition | undefined, scale: number): Range {
   const range: Range = { min: '', max: '', untagged: false };
+  if (!pill) return range;
   const text = (value: number) => String(value / scale);
-  for (const condition of group) {
-    if (condition.op === 'gte') range.min = text(condition.value);
-    if (condition.op === 'lte') range.max = text(condition.value);
-    if (condition.op === 'between') [range.min, range.max] = [text(condition.min), text(condition.max)];
-    if (condition.op === 'empty') range.untagged = true;
-  }
+  if (pill.orUntagged || pill.op === 'empty') range.untagged = true;
+  if (pill.op === 'gte') range.min = text(pill.value);
+  if (pill.op === 'lte') range.max = text(pill.value);
+  if (pill.op === 'between') [range.min, range.max] = [text(pill.min), text(pill.max)];
   return range;
 }
 
-export function rangeGroup(field: FieldRef, { min, max, untagged }: Range, scale: number): Condition[] {
+export function rangeCondition(field: FieldRef, { min, max, untagged }: Range, scale: number, exclude = false): Condition | null {
   const low = min.trim() ? Number(min) * scale : null;
   const high = max.trim() ? Number(max) * scale : null;
-  const group: Condition[] = [];
-  if (low !== null && high !== null) group.push({ field, op: 'between', min: low, max: high });
-  else if (low !== null) group.push({ field, op: 'gte', value: low });
-  else if (high !== null) group.push({ field, op: 'lte', value: high });
-  if (untagged) group.push({ field, op: 'empty' });
-  return group;
+  const flags = { ...(exclude ? { negate: true } : {}) };
+  const orUntagged = untagged && !exclude ? { orUntagged: true } : {};
+  if (low !== null && high !== null) return { field, op: 'between', min: low, max: high, ...flags, ...orUntagged };
+  if (low !== null) return { field, op: 'gte', value: low, ...flags, ...orUntagged };
+  if (high !== null) return { field, op: 'lte', value: high, ...flags, ...orUntagged };
+  return untagged ? { field, op: 'empty', ...flags } : null;
 }
 
-/** "Genre: Rock +2" or "Energy: 0.3 – 0.8" */
-export function summarize(field: FilterField, group: Condition[]): string {
-  if (group.length === 0) return field.label;
+/** "Genre: Rock +2", "Energy: 0.3 – 0.8", "Not Artist: Zed" */
+export function summarize(field: FilterField, pill: Condition | undefined): string {
+  if (!pill) return field.label;
+  const label = `${isExcluded(pill) ? 'Not ' : ''}${field.label}`;
   if (field.kind === 'range') {
-    const { min, max, untagged } = rangeIn(group, field.scale);
+    const { min, max, untagged } = rangeIn(pill, field.scale);
     const span = min && max ? `${min} – ${max}` : min ? `≥ ${min}` : max ? `≤ ${max}` : '';
-    return `${field.label}: ${[span, untagged && 'untagged'].filter(Boolean).join(' or ')}`;
+    return `${label}: ${[span, untagged && 'untagged'].filter(Boolean).join(' or ')}`;
   }
-  const labels = pickedIn(group).map((id) => field.choices.find((choice) => choice.id === id)?.label ?? id);
-  return `${field.label}: ${labels[0]}${labels.length > 1 ? ` +${labels.length - 1}` : ''}`;
+  const labels = pickedIn(pill).map((id) => field.choices.find((choice) => choice.id === id)?.label ?? '(deleted)');
+  return `${label}: ${labels[0]}${labels.length > 1 ? ` +${labels.length - 1}` : ''}`;
 }

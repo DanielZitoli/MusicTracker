@@ -35,7 +35,7 @@ import { tableViewChanged } from '../../store/uiSlice';
 import type { TableViewState } from '../../sync/deviceSettings';
 import { TagEditor } from '../TagEditor';
 import { ColumnChooser } from './ColumnChooser';
-import { allColumns, resolveView, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
+import { allColumns, POSITION_COLUMN, resolveView, tagLabels, toRows, type ColumnKey, type SongColumn, type SongRow } from './columns';
 
 const ROW_HEIGHT = 44;
 const CHECKBOX_WIDTH = 56;
@@ -78,6 +78,10 @@ export interface SongTableProps {
   selectable?: boolean;
   /** The ticked songs among those shown. */
   onSelectionChange?: (ids: SongId[]) => void;
+  /** Adds a "#" column with each song's place in `songIds`. */
+  showPosition?: boolean;
+  /** Songs to mark with a small "Added" tag beside the title. */
+  markedIds?: ReadonlySet<SongId>;
 }
 
 /** Ignores case and accents, so "cancao" finds "Canção". */
@@ -91,6 +95,8 @@ export function SongTable({
   dateAddedSourceId,
   selectable,
   onSelectionChange,
+  showPosition,
+  markedIds,
 }: SongTableProps) {
   const dispatch = useAppDispatch();
   const songs = useAppSelector((state) => state.catalog.songs);
@@ -131,7 +137,10 @@ export function SongTable({
 
   /** The row ticked last: shift-click reaches from here. */
   const lastClicked = useRef<SongId | null>(null);
-  const columns = useMemo(() => allColumns(properties, moods, moodScores), [properties, moods, moodScores]);
+  const columns = useMemo(
+    () => [...(showPosition ? [POSITION_COLUMN] : []), ...allColumns(properties, moods, moodScores)],
+    [showPosition, properties, moods, moodScores],
+  );
   const columnDefs = useMemo(() => toColumnDefs(columns), [columns]);
   const infoByKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
   const view = useMemo(() => resolveView(saved, defaultColumns, columns), [saved, defaultColumns, columns]);
@@ -303,6 +312,9 @@ export function SongTable({
                         />
                       ) : (
                         <CellValue column={column} row={row.original} />
+                      )}
+                      {column.key === 'title' && markedIds?.has(row.id) && (
+                        <Chip size="small" label="Added" sx={{ ml: 1, height: 20 }} />
                       )}
                     </TableCell>
                   ))}

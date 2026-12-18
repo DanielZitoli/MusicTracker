@@ -35,6 +35,9 @@ const steps: Record<number, Step> = {
     const user = (library.user ?? {}) as { moods?: object };
     return { ...library, user: { ...user, moods: { ...starterMoods(), ...user.moods } } };
   },
+  // 5 lets a condition carry "or untagged", and makes a playlist's rules rows that are OR'd. No playlists
+  // existed before it, so no data changes.
+  4: (library) => library,
 };
 
 export class LibraryFormatError extends Error {}

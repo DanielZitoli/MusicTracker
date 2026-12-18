@@ -15,6 +15,7 @@ import { FilterBar } from './FilterBar';
 import { ImportExportCards } from './ImportExportCards';
 import { ImportExportHelp } from './ImportExportHelp';
 import { ImportTagsDialog } from './ImportTagsDialog';
+import { PlaylistPickDialog } from './PlaylistPickDialog';
 import { UploadArea } from './UploadArea';
 import { useFilteredSongs } from './useFilteredSongs';
 import { useImport } from './useImport';
@@ -29,6 +30,8 @@ export function SongBankPage() {
   const [tagging, setTagging] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importingTags, setImportingTags] = useState(false);
+  const [playlistAction, setPlaylistAction] = useState<'add' | 'remove' | null>(null);
+  const hasPlaylists = useAppSelector((state) => Object.keys(state.user.playlists).length > 0);
 
   return (
     <Stack spacing={3}>
@@ -59,6 +62,12 @@ export function SongBankPage() {
               <Button variant="contained" onClick={() => setTagging(true)}>
                 Bulk tag
               </Button>
+              {hasPlaylists && (
+                <>
+                  <Button onClick={() => setPlaylistAction('add')}>Add to playlist…</Button>
+                  <Button onClick={() => setPlaylistAction('remove')}>Remove from playlist…</Button>
+                </>
+              )}
             </Box>
           )}
           <SongTable
@@ -75,6 +84,7 @@ export function SongBankPage() {
       {tagging && <BulkTagDialog songIds={selected} onClose={() => setTagging(false)} />}
       {exporting && <ExportTagsDialog selectedIds={selected} onClose={() => setExporting(false)} />}
       {importingTags && <ImportTagsDialog onClose={() => setImportingTags(false)} />}
+      {playlistAction && <PlaylistPickDialog mode={playlistAction} songIds={selected} onClose={() => setPlaylistAction(null)} />}
       {importer.elements}
     </Stack>
   );

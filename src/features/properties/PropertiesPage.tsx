@@ -38,7 +38,7 @@ export function PropertiesPage() {
       id = created.id;
       return created.user;
     });
-    if (!problem) void navigate(`/properties/moods/${id}`, { state: { isNew: true } });
+    if (!problem) void navigate(`/properties/moods/${id}/edit`, { state: { isNew: true } });
   };
   const tagged = (def: PropertyDef) => songIds.filter((id) => tags[id]?.[def.id] !== undefined).length;
 
@@ -103,7 +103,7 @@ export function PropertiesPage() {
       </section>
 
       {adding && (
-        <NewPropertyDialog onClose={() => setAdding(false)} onCreated={(id) => void navigate(`/properties/${id}`)} />
+        <NewPropertyDialog onClose={() => setAdding(false)} onCreated={(id) => void navigate(`/properties/${id}/edit`)} />
       )}
     </Stack>
   );

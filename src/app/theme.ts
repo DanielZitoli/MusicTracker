@@ -1,5 +1,12 @@
 import { createTheme } from '@mui/material/styles';
 
+declare module '@mui/material/styles' {
+  interface TypeBackground {
+    /** The fixed top bar: a shade apart from the page. */
+    banner: string;
+  }
+}
+
 const border = '#e6e3ee';
 // Menus and pop-up lists float, so they keep a soft shadow.
 const floating = { border: `1px solid ${border}`, boxShadow: '0 8px 24px rgb(31 27 45 / 8%)' };
@@ -7,7 +14,7 @@ const floating = { border: `1px solid ${border}`, boxShadow: '0 8px 24px rgb(31 
 export const theme = createTheme({
   palette: {
     primary: { main: '#6750d8', light: '#ede9fd' },
-    background: { default: '#faf9fd', paper: '#ffffff' },
+    background: { default: '#faf9fd', paper: '#ffffff', banner: '#f1eefb' },
     text: { primary: '#1f1b2d', secondary: '#6b6680' },
     divider: border,
   },

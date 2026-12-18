@@ -11,6 +11,8 @@ export interface SongRow {
   song: Song;
   artist: string;
   dateAdded: string;
+  /** Where the song sits in the list the table was given, from 0. */
+  position: number;
   tags: Record<PropertyId, TagValue>;
 }
 
@@ -40,6 +42,15 @@ function duration(ms: number) {
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+/** The song's place in the list as given (a playlist's order). Sorting by it restores that order. */
+export const POSITION_COLUMN: SongColumn = {
+  key: 'position',
+  label: '#',
+  width: 70,
+  numeric: true,
+  value: (row) => row.position + 1,
+};
 
 export const SONG_COLUMNS: SongColumn[] = [
   { key: 'title', label: 'Title', width: 240, value: (row) => row.song.title },
@@ -88,11 +99,11 @@ export function toRows(
   dateAdded: Map<SongId, string>,
   tags: Record<SongId, Record<PropertyId, TagValue>>,
 ): SongRow[] {
-  return songIds.flatMap((id) => {
+  return songIds.flatMap((id, position) => {
     const song = songs[id];
     if (!song) return [];
     const artist = song.artistIds.map((artistId) => artists[artistId]?.name ?? '').join(', ');
-    return [{ id, song, artist, dateAdded: dateAdded.get(id) ?? '', tags: tags[id] ?? {} }];
+    return [{ id, song, artist, dateAdded: dateAdded.get(id) ?? '', position, tags: tags[id] ?? {} }];
   });
 }
 

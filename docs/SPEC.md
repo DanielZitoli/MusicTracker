@@ -44,7 +44,7 @@ Spotify ──Exportify──▶ zip of CSVs ──upload──▶ Song Psychic 
 - Features are **Spotify's data only**: users never enter, estimate or override them.
 - A re-import that has no features for a song keeps the features already stored for it.
 
-**TuneMyMusic**: accepts an uploaded CSV, and each upload *creates* playlists, so re-exporting makes duplicates in Spotify. This is a known limitation of v1. Exact columns are unverified. Expected shape: one row per track with track name, artist name, album, playlist name (+ ISRC / Spotify ID if accepted). **To do before milestone 5:** back up a small playlist from TuneMyMusic to a file and mirror its exact columns.
+**TuneMyMusic**: accepts an uploaded CSV, and each upload *creates* playlists, so re-exporting makes duplicates in Spotify. This is a known limitation of v1. The user has tried its upload: it needs only three columns, **Title, Artist Name and Playlist name**. It finds the Spotify track from the first two, then puts the tracks into playlists of that name in the user's Spotify library (see §6.4).
 
 ---
 
@@ -79,22 +79,28 @@ Minimal, rounded and Google-like:
 
 Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Analyze**, a sync status indicator and an account menu (sign out, download backup, restore from backup). The sketch's "Choose Source" control is dropped: every source is always included, and unwanted sources are removed.
 
+The top bar is fixed to the top of the window in a slightly darker shade than the page, so the tabs are always in reach.
+
+**View and edit pages.** Moods, Filters (custom properties) and Playlists each have two pages. Clicking a card opens the **view page**: the thing as it is used. An **Edit** button opens the **edit page**, where everything that defines it is changed, with a **Done** button back to the view. (+) goes straight to the edit page of the new item.
+- Mood view: name, the recipe in words, and every song ranked by fit. Edit: name, feature switches, a short "Best fits" preview, Delete.
+- Filter view: name, type, settings in words and, for a list, each choice with its song count. Edit: name, settings, add/rename/merge/delete choices, Delete.
+- Playlist view: name, description, the rules in words (one line per row, "or" between rows), the order, the song count, manual changes with Reset, and the ranked table where selected songs can be removed. Edit: name, description, the rule rows, the order, a preview of the first matching songs, Delete.
+
 ### Sign-in and onboarding (not in sketches)
 - **Sign-in screen**: "Continue with Google" and "Email me a sign-in link". Shown before anything else.
 - **First-run onboarding** (empty library): a short walkthrough of exporting playlists from Exportify as a zip, then an upload area. This matters because friends won't know Exportify.
 
 ### Tab 1: Song Bank (sketch p.1)
-- "Import / Export" row of four rounded cards with a (?) help icon:
+- "Import / Export" row of three rounded cards with a (?) help icon (playlist export lives on the Playlists tab):
   - **Import Library**: Exportify zip.
   - **Export Tags**: opens a modal (§6.2) to download a tag CSV and copy a prompt for the LLM.
   - **Import Tags**: LLM output.
-  - **Export Playlists**: TuneMyMusic CSV.
 - A (?) button beside the "Import / Export" header opens a modal of fixed size with scrollable text explaining how to import a library from Exportify and how the tag round-trip with an LLM works. Three short sections: (1) bring in your library: export playlists from Exportify as a zip and drop it in; (2) tag with an AI assistant: Export Tags, choose songs and columns, download the CSV, copy the prompt, upload the CSV and paste the prompt into the assistant; (3) bring the tags back: ask for the answer as a new CSV file, Import Tags, check the summary, apply, undo if needed. A note says that exporting sends the song list to whichever assistant the user picks. The wording is written when it is built.
 - "Song Bank" section containing the full-library `<SongTable>`:
   - **Filter bar**, working like the playlist rule builder: a dropdown per property, plus Source and Artist (artists ordered by how many songs credit them, featured or not). Several picks in one dropdown mean "any of"; different dropdowns are AND'd. Each property dropdown offers "Untagged". Number fields (features, moods, number properties) filter by range. Each mood is an optional column (off by default, via Choose columns) and an optional range filter (via Add filter).
-  - Filters are unsaved `Condition`s run by the same engine as smart playlists.
+  - The filter bar is one **row**: a list of pills that must all match (a `Condition[]`). Each pill is one condition. It is the same row a playlist rule uses, run by the same engine, but unsaved.
   - **Search** over title, artist and album.
-  - "Select" toggle for row selection, then actions on the selection: bulk tag, include in playlist X, exclude from playlist X (more later). "Select all" means every row matching the filters, not only those on screen.
+  - "Select" toggle for row selection, then actions on the selection: bulk tag, **Add to playlist…** and **Remove from playlist…** (each asks which playlist; more later). "Select all" means every row matching the filters, not only those on screen.
   - "Choose Columns" button.
   - Sortable headers (e.g. Title, Artist, Genre, Language, Date Added, Energy).
 
@@ -122,16 +128,20 @@ Top bar: pill-shaped tab switcher **Song Bank · Properties · Playlists · Anal
 
 ### Tab 3: Playlists (sketch p.4)
 - **Sources**: cards for imported Exportify playlists with counts (e.g. "Liked Songs · 487", "Bangers · 49"), each with a remove action (§4 Sources). Clicking a card opens the Song Bank filtered to that source.
-- **Playlists**: smart playlist cards (name, count, description snippet), with (+) and an "Export Playlists" button.
+- **Playlists**: smart playlist cards (name, count, description snippet), with a (+) button and, beside it, an **Export Playlists** button that opens a modal (§6.4).
+- **(+)** creates "New playlist" ("New playlist 2" if taken) with one empty row and opens its page with the name selected. There is no save step: like every user change it is one undo step. Cards are alphabetical.
+- Source cards also show the song count and a Remove action with a confirmation (§4 Sources).
 
 ### Playlist detail page (sketch p.5), e.g. "Rock"
 - Description field.
-- Rule chips joined by AND, each with an "+ or" action to add an alternative condition, e.g.:
-  - [Genre = Rock/Indie *or* Rock/Alt]
-  - AND [Language is English]
-  - AND [Energy ≥ 0.3]
-  - AND NOT [Artist is Red Hot Chili Peppers]
-- Order by [Date Added]. (The sketch's "Limit 50 songs" control is dropped: playlists have no size limit.)
+- The title is edited in place to rename; playlist names are unique. A Delete button asks for confirmation (Undo also reverses it).
+- A row with no pills matches nothing (not every song), so a new playlist is empty until a pill is added. Only the Song Bank, which has no rows to choose between, shows every song when it has no pills.
+- A live song count is shown, and "1 row needs fixing" when a row has a broken pill.
+- **Rules are rows of pills**, each row built like the Song Bank filter bar. A song is in the playlist if it matches **any** row (rows are OR'd); within a row every pill must match (pills are AND'd). Each pill has an Exclude switch (NOT). Example, two rows:
+  - Row 1: [Genre is Rock/Indie *or* Rock/Alt] AND [Language is English] AND [Energy ≥ 0.3] AND NOT [Artist is Red Hot Chili Peppers]
+  - Row 2 (OR): [Genre is Jazz] AND [Chill ≥ 0.7]
+- Under the rows, a line "Manual changes: 3 added, 2 removed" with a Reset button, shown when there are any (see Smart playlists).
+- Order by [Date Added]: any column and a direction, defaulting to Date Added, newest first. The `#` column and the exported rows follow it. (Smooth ordering arrives in milestone 8.)
 - `<SongTable>` of resulting songs in playlist order, with a `#` column.
 
 ### Tab 4: Analyze
@@ -275,7 +285,7 @@ Mood names are unique and cannot reuse a property name (both appear as table col
   - Single to multiple values: free. Multiple to single: warn with the number of affected songs; keep the first value.
   - Change a number's limits, or switch decimals to whole numbers: warn, then clamp and round.
   - Delete: confirm, listing the number of tagged songs and the playlists that use it.
-- A playlist rule that references a deleted property is marked **broken**, and the playlist is empty until the rule is fixed or removed. Never silently drop a rule.
+- A playlist pill that references a deleted property is marked **broken**, and its row matches nothing until the pill is fixed or removed (see Smart playlists). Never silently drop a pill.
 
 ### Tags
 - Untagged means **no entry**, never an empty array or `null` (so boolean `false` differs from untagged).
@@ -348,7 +358,7 @@ interface SimilarityMeasure { id: MeasureId; name: string; weights: Weights }
 ```ts
 interface SmartPlaylist {
   id: PlaylistId; name: string; description: string;
-  rules: Condition[][];               // groups are AND'd; conditions inside a group are OR'd
+  rules: Condition[][];               // rows are OR'd; the conditions (pills) inside a row are AND'd
   include: SongId[];                  // manual additions
   exclude: SongId[];                  // manual removals
   order:                              // final song sequence
@@ -356,7 +366,7 @@ interface SmartPlaylist {
     | { mode: 'smooth'; measureId: MeasureId; startSongId?: SongId };   // milestone 8
 }
 
-type Condition = { field: FieldRef; negate?: boolean } & (
+type Condition = { field: FieldRef; negate?: boolean; orUntagged?: boolean } & (
   | { op: 'is' | 'contains';  values: string[] }
   | { op: 'anyOf';            values: (string | number)[] }
   | { op: 'gte' | 'lte';      value: number }
@@ -383,11 +393,12 @@ type FieldRef =
 | boolean properties | `equals` |
 | audio features, moods, properties | `empty` |
 
-- Every condition has a NOT toggle. There is no deeper nesting, and no rules that reference other playlists.
-- **Missing values never match, negated or not** (`NOT Genre is Rock` leaves out untagged songs; add `or Genre is empty` to include them). `empty` is the exception: it tests for the missing value itself.
-- A condition that references a deleted property, value, mood or source is **broken**: the playlist is empty until it is fixed. Never silently drop or ignore a condition.
+- **`orUntagged`**: a song with no value also matches the pill (the pill "Genre: Rock, Pop or Untagged"). A pill whose only pick is Untagged is `{ op: 'empty' }`. With `negate`, the flag has no effect: a negated pill still never matches a song with no value.
+- Every condition has a NOT toggle (the Exclude switch on a pill). There is no deeper nesting, and no rules that reference other playlists.
+- **Missing values never match, negated or not** (`NOT Genre is Rock` leaves out untagged songs; add another row with `Genre is empty` to include them). `empty` is the exception: it tests for the missing value itself.
+- A condition that references a deleted property, value, mood or source is **broken**. It is flagged in red, and **its row matches nothing** until the pill is fixed or removed; the playlist's other rows keep working. The playlist's card and page say how many rows need fixing. Never silently drop or ignore a condition.
 - `include` and `exclude` are exclusive: adding a song to one removes it from the other. Included songs not in the catalog are ignored.
-- Both are set through Song Bank selection actions. "Reset to rules" removes selected songs from both lists.
+- Set from two places. Song Bank: select songs, then Add to playlist… (include) or Remove from playlist… (exclude). Playlist page: select songs in its table and remove them (exclude), and a line "Manual changes: 3 added, 2 removed" with a **Reset** button that clears both lists. Songs added by hand are marked in the playlist's table. Every change is one undo step.
 - Songs missing the sort value go last.
 - `inLastDays` depends on today's date, so `evaluatePlaylist` takes `now` as an argument.
 
@@ -492,9 +503,10 @@ Prompt: the modal also generates a prompt to copy. The user downloads the CSV, u
 - Applying it is one undo step.
 
 ### 6.4 TuneMyMusic export
-- One CSV covering every selected playlist: one row per (playlist, track).
-- Columns must mirror TuneMyMusic's own backup format (verify first; see §1).
-- Strip the Excel BOM. UTF-8.
+- **Export Playlists** is a button on the Playlists tab, beside (+). It opens a modal listing every playlist with a checkbox and its song count. Empty playlists are greyed out. The **Export** button downloads the CSV; the modal then closes. It reminds the user that uploading again to TuneMyMusic creates duplicate playlists in Spotify.
+- One CSV with three columns, **Title, Artist Name, Playlist name**: each song of each ticked playlist gets a row, repeated once per playlist it is in, with the playlist's name in the third column. Rows follow the playlist's order.
+- Artist Name is the song's first (primary) artist, which is what matches best on Spotify.
+- UTF-8, no byte-order mark.
 
 ### 6.5 Library file (backup)
 - `library.json` = `LibraryFile`: a manual backup/export, not the main way of saving (Supabase is).

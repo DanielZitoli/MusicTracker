@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Condition, FieldRef } from '../domain/types';
+import type { Condition } from '../domain/types';
 import type { TableViews, TableViewState } from '../sync/deviceSettings';
 import { libraryLoaded } from './actions';
 
@@ -9,8 +9,8 @@ export interface UiState {
   error: string | null;
   /** Per-device column settings, keyed by viewKey. */
   tableViews: TableViews;
-  /** Not saved. One group per field; the groups are AND'd. */
-  songBankFilters: Condition[][];
+  /** Not saved. One row of pills (one per field); a song must match them all. */
+  songBankFilters: Condition[];
 }
 
 const initialState: UiState = { status: 'loading', error: null, tableViews: {}, songBankFilters: [] };
@@ -33,21 +33,9 @@ const uiSlice = createSlice({
     tableViewChanged: (state, action: PayloadAction<{ viewKey: string; view: TableViewState }>) => {
       state.tableViews[action.payload.viewKey] = action.payload.view;
     },
-    /** Replaces the filter on one field; an empty group removes it. */
-    filterChanged: (state, action: PayloadAction<{ field: FieldRef; group: Condition[] }>) => {
-      const { field, group } = action.payload;
-      const key = JSON.stringify(field);
-      const index = state.songBankFilters.findIndex((other) => JSON.stringify(other[0]?.field) === key);
-      if (group.length === 0) {
-        if (index >= 0) state.songBankFilters.splice(index, 1);
-      } else if (index >= 0) {
-        state.songBankFilters[index] = group;
-      } else {
-        state.songBankFilters.push(group);
-      }
-    },
-    filtersCleared: (state) => {
-      state.songBankFilters = [];
+    /** Replaces the Song Bank filter row. */
+    filtersChanged: (state, action: PayloadAction<Condition[]>) => {
+      state.songBankFilters = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -57,6 +45,6 @@ const uiSlice = createSlice({
   },
 });
 
-export const { loadSucceeded, loadFailed, saveFailed, tableViewChanged, filterChanged, filtersCleared } =
+export const { loadSucceeded, loadFailed, saveFailed, tableViewChanged, filtersChanged } =
   uiSlice.actions;
 export const uiReducer = uiSlice.reducer;
