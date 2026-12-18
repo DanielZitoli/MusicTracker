@@ -183,6 +183,6 @@ export function summarize(field: FilterField, pill: Condition | undefined): stri
     const span = min && max ? `${min} – ${max}` : min ? `≥ ${min}` : max ? `≤ ${max}` : '';
     return `${label}: ${[span, untagged && 'untagged'].filter(Boolean).join(' or ')}`;
   }
-  const labels = pickedIn(pill).map((id) => field.choices.find((choice) => choice.id === id)?.label ?? id);
+  const labels = pickedIn(pill).map((id) => field.choices.find((choice) => choice.id === id)?.label ?? '(deleted)');
   return `${label}: ${labels[0]}${labels.length > 1 ? ` +${labels.length - 1}` : ''}`;
 }

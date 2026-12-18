@@ -6,13 +6,13 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { useAppSelector } from '../../app/store';
+import { EditableTitle } from '../../components/EditableTitle';
 import { SongTable } from '../../components/SongTable';
 import { FormDialog } from '../../components/dialogs';
 import { FEATURES, MOOD_FEATURES } from '../../domain/features';
@@ -67,7 +67,13 @@ function MoodDetails({ mood }: { mood: MoodDef }) {
         </Button>
       </Box>
 
-      <NameField key={mood.name} mood={mood} autoFocus={isNew} />
+      <EditableTitle
+        key={mood.name}
+        name={mood.name}
+        label="Mood name"
+        autoFocus={isNew}
+        onSave={(name) => edit(`Renamed ${mood.name}`, (user) => renameMood(user, mood.id, name))}
+      />
 
       <Card sx={{ p: 3 }}>
         <Stack spacing={2}>
@@ -151,39 +157,5 @@ function MoodDetails({ mood }: { mood: MoodDef }) {
         </FormDialog>
       )}
     </Stack>
-  );
-}
-
-/** The title, edited in place. Saves on Enter or when focus leaves, so a rename is one undo step. */
-function NameField({ mood, autoFocus }: { mood: MoodDef; autoFocus: boolean }) {
-  const edit = useEditUser();
-  const [name, setName] = useState(mood.name);
-  const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const save = () => setError(edit(`Renamed ${mood.name}`, (user) => renameMood(user, mood.id, name)));
-  // A new mood opens with its name selected, ready to be typed over.
-  useEffect(() => {
-    if (!autoFocus) return;
-    input.current?.focus();
-    input.current?.select();
-  }, [autoFocus]);
-
-  return (
-    <TextField
-      variant="standard"
-      value={name}
-      error={error !== null}
-      helperText={error}
-      inputRef={input}
-      onChange={(event) => setName(event.target.value)}
-      onBlur={save}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
-      }}
-      slotProps={{
-        htmlInput: { 'aria-label': 'Mood name', style: { fontSize: '2rem', fontWeight: 700 } },
-      }}
-      sx={{ alignSelf: 'flex-start', minWidth: 300 }}
-    />
   );
 }

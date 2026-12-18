@@ -39,14 +39,26 @@ export function FilterBar() {
 }
 
 /** A row of pills, one per field, that a song must all match. Used by the Song Bank and by playlist rules. */
-export function FilterRow({ row, onChange }: { row: Condition[]; onChange: (row: Condition[]) => void }) {
+export function FilterRow({
+  row,
+  onChange,
+  isBroken,
+}: {
+  row: Condition[];
+  onChange: (row: Condition[]) => void;
+  /** Pills that point at something since deleted are shown in red. */
+  isBroken?: (pill: Condition) => boolean;
+}) {
   const catalog = useAppSelector((state) => state.catalog);
   const user = useAppSelector((state) => state.user);
   const { main, extra } = useMemo(() => filterFields(catalog, user), [catalog, user]);
   const [open, setOpen] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   const [adding, setAdding] = useState<HTMLElement | null>(null);
 
+  const offered = [...main, ...extra];
   const shown = [...main, ...extra.filter((field) => pillOf(row, field.field))];
+  // A pill on a property or mood that has since been deleted has no field to show it under.
+  const orphans = row.filter((pill) => !offered.some((field) => keyOf(field.field) === keyOf(pill.field)));
   const current = [...main, ...extra].find((field) => keyOf(field.field) === open?.key);
   const change = (field: FilterField, pill: Condition | null) => onChange(withPill(row, field.field, pill));
 
@@ -59,6 +71,7 @@ export function FilterRow({ row, onChange }: { row: Condition[]; onChange: (row:
             key={keyOf(field.field)}
             size="small"
             variant={pill ? 'contained' : 'outlined'}
+            color={pill && isBroken?.(pill) ? 'error' : 'primary'}
             endIcon={<ArrowDropDownIcon />}
             onClick={(event) => setOpen({ key: keyOf(field.field), anchor: event.currentTarget })}
           >
@@ -66,6 +79,18 @@ export function FilterRow({ row, onChange }: { row: Condition[]; onChange: (row:
           </Button>
         );
       })}
+      {orphans.map((pill) => (
+        <Button
+          key={keyOf(pill.field)}
+          size="small"
+          variant="contained"
+          color="error"
+          title="This filter points at something that was deleted. Click to remove it."
+          onClick={() => onChange(row.filter((other) => other !== pill))}
+        >
+          Deleted filter ✕
+        </Button>
+      ))}
       <Button size="small" startIcon={<AddIcon />} onClick={(event) => setAdding(event.currentTarget)}>
         Add filter
       </Button>

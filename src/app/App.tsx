@@ -4,6 +4,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { AnalyzePage } from '../features/analyze/AnalyzePage';
+import { PlaylistPage } from '../features/playlists/PlaylistPage';
 import { PlaylistsPage } from '../features/playlists/PlaylistsPage';
 import { MoodPage } from '../features/properties/MoodPage';
 import { PropertiesPage } from '../features/properties/PropertiesPage';
@@ -35,6 +36,7 @@ export function App() {
               <Route path="/properties/moods/:moodId" element={<MoodPage />} />
               <Route path="/properties/:propertyId" element={<PropertyPage />} />
               <Route path="/playlists" element={<PlaylistsPage />} />
+              <Route path="/playlists/:playlistId" element={<PlaylistPage />} />
               <Route path="/analyze" element={<AnalyzePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
