@@ -38,14 +38,17 @@ function sortIds(ids: SongId[], field: FieldRef, dir: 'asc' | 'desc', context: M
 
 const NEWEST_FIRST: FieldRef = { kind: 'meta', key: 'addedAt' };
 
+/** The songs the rules alone pick, before any manual removal or addition. */
+export const rulesPick = (playlist: SmartPlaylist, context: MatchContext): Set<SongId> =>
+  new Set(matchRules(Object.keys(context.catalog.songs), playlist.rules, context));
+
 /**
  * The rules' songs, minus `exclude`, plus `include` (when they are in the catalog), in the playlist's order.
  * Smooth ordering arrives in milestone 8; until then it falls back to newest first.
  */
-export function evaluatePlaylist(playlist: SmartPlaylist, context: MatchContext): SongId[] {
-  const everyone = Object.keys(context.catalog.songs);
+export function evaluatePlaylist(playlist: SmartPlaylist, context: MatchContext, picked = rulesPick(playlist, context)): SongId[] {
   const excluded = new Set(playlist.exclude);
-  const chosen = new Set(matchRules(everyone, playlist.rules, context).filter((id) => !excluded.has(id)));
+  const chosen = new Set([...picked].filter((id) => !excluded.has(id)));
   for (const id of playlist.include) if (id in context.catalog.songs) chosen.add(id);
   const ids = [...chosen];
   return playlist.order.mode === 'sort'
