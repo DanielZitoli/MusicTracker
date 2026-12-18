@@ -8,7 +8,7 @@ The design is settled in `docs/SPEC.md`: §3 (Similarity Measure pages, playlist
 - Work on a `milestone-6` branch cut from `main`. One commit per step below, and nothing is pushed until you ask.
 - The first commit is the spec and plan changes from the design talk (already written; it also renumbers the milestones: Analyze is 7, accounts and sync are 8, launch is 9).
 - No new dependencies.
-- The saved library changes slightly: a smooth order no longer carries a start song (the algorithm picks it). No playlist can have one yet, so `schemaVersion` stays at 5 and nothing needs migrating. The "Smooth flow" starter measure is added to new libraries, and to an existing library the first time it is opened (a migration step that adds it only if the library has no measures yet; `schemaVersion` goes from 5 to 6).
+- The saved library changes slightly: a smooth order no longer carries a start song (the algorithm picks it; no playlist can have one yet). The "Smooth flow" starter measure is added to new libraries, and to an existing library by a migration step that adds it only if the library has no measures yet, so `schemaVersion` goes from 5 to 6.
 
 ## Steps
 
